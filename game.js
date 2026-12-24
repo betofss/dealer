@@ -1,0 +1,417 @@
+'use strict';
+
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+const int = (a, b) => Math.floor(rand(a, b + 1));
+const pick = a => a[int(0, a.length - 1)];
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const round = n => Math.round(n / 100) * 100;
+const byId = id => CARS.find(c => c.id === id);
+const name = c => `${c.brand} ${c.model}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const number = (n, d = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits:d });
+function money(n) {
+  const sign = n < 0 ? '-' : '', a = Math.abs(n);
+  if (a >= 1e6) return `${sign}R$ ${number(a / 1e6, 2)} mi`;
+  if (a >= 1000) return `${sign}R$ ${number(a / 1000)} mil`;
+  return `${sign}R$ ${number(a, 0)}`;
+}
+function dateKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function weekKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return dateKey(d);
+}
+
+/* ---------- Estado e gravação ---------- */
+const SAVE = 'garagem44-v1', WEEK = 7 * 864e5;
+const fresh = () => ({
+  cash:120000, pist:200, stock:[], fav:[], trophies:0, claimed:[], club:false, pass:false,
+  ipva:3, boost:3, undo:5, frags:0, seller:false, sold:0, profit:0, defaults:0, best:0, brands:{},
+  trends:{}, visits:0, client:null, last:null, chats:[], theme:'estudio', season:Date.now(), nextId:1,
+  comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} }
+});
+let S = fresh();
+try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
+let page = 'vendas', filter = { q:'', body:'', sort:'price' }, N = null, chatId = null, crate = null;
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
+
+/* ---------- Economia ---------- */
+const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
+function newTrends() { CARS.forEach(c => S.trends[c.id] = Math.random() < .3 ? 0 : rand(-.12, .12)); }
+function addCar(id, cost) { const item = { uid:S.nextId++, id, cost }; S.stock.push(item); return item; }
+const worth = () => S.cash + S.stock.reduce((t, x) => t + price(byId(x.id)), 0);
+const available = c => !c.tag || c.tag === 'pop' || (c.tag === 'pass' && S.pass);
+
+function makeClient() {
+  let target;
+  if (S.stock.length && Math.random() < .75) target = byId(pick(S.stock).id);
+  else {
+    const cars = CARS.filter(c => available(c) && price(c) <= Math.max(60000, S.cash * 1.2));
+    target = pick(cars);
+  }
+  const p = price(target), risk = pick([0,0,0,10,25,50]), special = Math.random() < .2;
+  const mood = pick([[.99,'Pechincheiro'],[1.06,'Na média'],[1.13,'Acima do mercado']]);
+  return {
+    name:pick(NAMES), special, risk, target:target.id, mood:mood[0] + risk / 1000 + (special ? .04 : 0), label:mood[1],
+    cv:Math.floor(target.cv * .8 / 10) * 10, year:target.year - int(0,4),
+    min:Math.floor(p * .75 / 5000) * 5000, max:Math.ceil(p * 1.35 / 5000) * 5000,
+    body:Math.random() < .3 ? target.body : '', bonus:int(4,10), patience:int(2,3)
+  };
+}
+const fits = (q, c) => c.cv >= q.cv && c.year >= q.year && price(c) >= q.min && price(c) <= q.max && (!q.body || q.body === c.body);
+const reference = (q, c) => price(c) * q.mood * (c.id === q.target ? 1 + q.bonus / 100 : 1);
+function chance() {
+  const c = byId(S.stock.find(x => x.uid === N.uid).id), ratio = N.price / reference(S.client, c);
+  return Math.round(clamp(95 - (ratio - .92) * 260 + (N.ipva ? 15 : 0), 3, 97));
+}
+function nextClient() {
+  S.client = makeClient();
+  if (++S.visits % 8 === 0) { newTrends(); toast('📈 Os preços do Mercado mudaram.'); }
+}
+
+function sell(uid, value, risk, special, boosted) {
+  const i = S.stock.findIndex(x => x.uid === uid);
+  if (i < 0) return false;
+  if (!S.club && S.comp.day.n >= 50) { toast('Limite diário de 50 vendas atingido.'); clubModal(); return false; }
+  const item = S.stock.splice(i, 1)[0], c = byId(item.id);
+  const defaulted = Math.random() * 100 < risk;
+  let received = defaulted ? round(value * .5) : value;
+  if (boosted && S.boost > 0) {
+    S.boost--;
+    if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
+  }
+  const gain = received - item.cost;
+  S.cash += received; S.profit += gain; S.sold++; S.best = Math.max(S.best, gain);
+  S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
+  S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
+  if (defaulted) S.defaults++;
+  toast(defaulted ? `⚠️ Calote! Você recebeu só 50%. Resultado: ${money(gain)}` : `🤝 ${name(c)} vendido! Resultado: ${money(gain)}`);
+  // Evita que uma sequência de prejuízos impeça o jogador de continuar.
+  if (!S.stock.length && S.cash < 45000) { S.cash = 45000; toast('🏦 O banco completou seu caixa até R$ 45 mil.'); }
+  return true;
+}
+
+/* ---------- Componentes ---------- */
+function photo(c) {
+  const f = encodeURIComponent(c.file), root = 'https://en.wikipedia.org/wiki/';
+  return `<div class="photo">🚗<img loading="lazy" draggable="false" src="${root}Special:FilePath/${f}?width=500" alt="${name(c)}" onerror="this.remove()"><a href="${root}File:${f}" target="_blank" rel="noopener">Foto e licença</a></div>`;
+}
+function trend(c) {
+  const d = price(c) - c.price;
+  return d ? `<span class="badge ${d < 0 ? 'down' : ''}">${d > 0 ? '▲' : '▼'} ${money(Math.abs(d))}</span>` : '';
+}
+const specs = c => `<div class="specs"><span><small>POTÊNCIA</small>⚡ ${c.cv} cv</span><span><small>CARROCERIA</small>${c.body}</span><span><small>ANO</small>${c.year}</span></div>`;
+const btn = (a, text, v = '', cls = '', disabled = false) => `<button class="${cls}" data-a="${a}" data-v="${v}" ${disabled ? 'disabled' : ''}>${text}</button>`;
+function toast(text) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = text;
+  $('#toasts').append(el); setTimeout(() => el.remove(), 4500);
+}
+function modal(html, cls = '') { $('#modal').innerHTML = `<section class="box ${cls}" role="dialog" aria-modal="true">${btn('close','✕','','x')}${html}</section>`; }
+function closeModal() { $('#modal').innerHTML = ''; N = null; crate = null; }
+
+function shell() {
+  const link = (id, text, n = '') => `<button class="nav ${page === id ? 'on' : ''}" data-a="go" data-v="${id}">${text}${n ? `<i>${n}</i>` : ''}</button>`;
+  $('#nav').innerHTML = `<div class="logo"><span>G</span>GARAGEM 44</div>
+    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('garagem','🏠 Garagem',S.stock.length)}${link('loja','🛍️ Loja')}
+    <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
+    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}`;
+  const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
+  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
+    btn('track','🏆 Prêmios') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
+}
+
+/* ---------- Páginas ---------- */
+const views = {
+  vendas() {
+    const q = S.client, c = byId(q.target), count = S.stock.filter(x => fits(q, byId(x.id))).length;
+    return `<div class="sales"><div class="challenge"><div class="row between"><b>Desafio de 50 vendas</b><span>${Math.min(50,S.sold)}/50</span></div>
+      <div class="bar"><i style="width:${Math.min(100,S.sold * 2)}%"></i></div>${S.club ? 'Vendas ilimitadas' : `${S.comp.day.n}/50 vendas hoje`} ${S.club ? '' : btn('club','Liberar jogo','','lime')}</div>
+      <article class="client ${q.special ? 'special' : ''}" id="client"><div class="row between"><div class="row"><div class="avatar">${q.name.split(' ').map(x => x[0]).join('')}</div><div><small>${q.special ? 'CLIENTE ESPECIAL · 3 TROFÉUS' : 'NOVO CLIENTE'}</small><h2>${q.name}</h2></div></div>
+      ${btn('undo',`↶ Voltar (${S.club ? '∞' : S.undo})`,'','',!S.last || (!S.club && !S.undo))}</div>
+      <div class="split"><div class="need"><small>OBRIGATÓRIO PARA NEGOCIAR</small><p>⚡ Pelo menos ${q.cv} cv</p><p>📅 Ano ${q.year} ou mais novo</p><p>🏷️ Entre ${money(q.min)} e ${money(q.max)}</p>${q.body ? `<p>🚘 Carroceria ${q.body}</p>` : ''}</div>
+      <div class="bonus"><small>BÔNUS OPCIONAL</small><h3>+${q.bonus}% na oferta</h3><b>Quero um ${name(c)}.</b>${photo(c)}</div></div>
+      <div class="facts"><div><b>${q.label}</b><br>Disposição para pagar</div><div><b>${q.risk ? 'Atenção' : 'Confiável'}</b><br>${q.risk}% de chance de calote</div><div><b>${count} compatíveis</b><br>No seu estoque</div></div></article>
+      <div class="row between" style="margin-top:18px">${btn('dismiss','← Dispensar')}<small>Arraste ou use as setas</small>${btn('accept','Aceitar →','','primary')}</div></div>`;
+  },
+  mercado() {
+    const bodies = [...new Set(CARS.map(c => c.body))];
+    return `<h1>Mercado</h1><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
+      <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
+      <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
+  },
+  garagem() {
+    return `<div class="row between"><h1>Garagem</h1><div class="row">${Object.entries(THEMES).map(([id,t]) => btn('theme',`${t[2] && !S.club ? '🔒 ' : ''}${t[0]}`,id,S.theme === id ? 'primary' : '')).join('')}</div></div>
+      <div class="garage" style="background:${THEMES[S.theme][1]}">${S.stock.length ? `<div class="grid">${S.stock.map(x => { const c = byId(x.id); return `<article class="card">${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<p>Custo ${money(x.cost)}<br>Valor atual <b>${money(price(c))}</b></p>${btn('quick',`Venda rápida ${money(round(price(c) * .92))}`,x.uid,'wide')}</article>`; }).join('')}</div>` : `<div class="card"><h2>Seu pátio está vazio</h2>${btn('go','Ir ao Mercado','mercado','primary')}</div>`}</div>`;
+  },
+  chat() {
+    const h = S.chats.find(x => x.id === chatId) || S.chats[0];
+    if (!h) return `<h1>Chat</h1><p>Tenha um carro no estoque para receber interessados.</p>${btn('newchat','Buscar interessado','','primary')}`;
+    chatId = h.id; const item = S.stock.find(x => x.uid === h.uid), c = byId(item.id);
+    return `<div class="row between"><h1>Chat</h1>${btn('newchat','+ Buscar interessado','','primary')}</div><div class="chat"><div>${S.chats.map(x => btn('openchat',`<span><b>${x.name}</b><br><small>${name(byId(S.stock.find(i => i.uid === x.uid).id))}</small></span>`,x.id,`pick ${x.id === h.id ? 'on' : ''}`)).join('')}</div>
+      <section><div class="row between"><div><h3>${h.name}</h3><small>${name(c)} · custo ${money(item.cost)}</small></div><span class="badge ok">Paciência ${'●'.repeat(h.patience)}</span></div>
+      <div class="messages" id="messages">${h.messages.map(m => `<div class="msg ${m[0] ? 'me' : ''}">${esc(m[1])}</div>`).join('')}</div>
+      <div class="row" style="margin-top:10px">${btn('ask','❓ O que importa?','','',h.asked)}${Object.entries(ARGUMENTS).map(([id,a]) => btn('argue',a[0],id,'',h.used.includes(id))).join('')}${btn('deal',`Aceitar ${money(h.offer)}`,'','lime')}</div>
+      <form id="chatform"><input name="text" autocomplete="off" maxlength="160" placeholder="Ex.: faço por 64,5 mil"><button class="primary">Enviar</button></form></section></div>`;
+  },
+  loja() {
+    const item = (title, text, a, v, label, off = false) => `<article class="card"><h2>${title}</h2><p>${text}</p>${btn(a,label,v,'primary wide',off)}</article>`;
+    return `<h1>Loja</h1><p class="speech"><b>Modo simulação:</b> nenhum pagamento real acontece aqui.</p><div class="grid">
+      ${item('🔩 1.000 Pistões','Pacote inicial','fake','p1000','Simular R$ 4,90')}${item('🔩 5.000 Pistões','Pacote grande','fake','p5000','Simular R$ 14,90')}
+      ${item('✨ CarPass','Libera seis supercarros no Mercado.','pass','',S.pass ? 'Ativo' : `Simular R$ ${S.club ? '8,50' : '20,00'}`,S.pass)}
+      ${item('📄 5 IPVAs pagos',`+15 pontos na chance. Você tem ${S.ipva}.`,'spend','ipva','100 pistões',S.pist < 100)}
+      ${item('🚀 3 Super Lucros',`Você tem ${S.boost}.`,'spend','boost','180 pistões',S.pist < 180)}
+      ${item('🧰 Caixa premiada','Dinheiro e pistões com três toques.','spend','box','150 pistões',S.pist < 150)}</div>`;
+  },
+  club() {
+    return `<section class="club pad"><small>MODO SIMULAÇÃO</small><h1>Garagem Club</h1><ul><li>Vendas e “Voltar” ilimitados</li><li>Até 25 conversas no Chat</li><li>30.000 pistões e 6 fragmentos</li><li>Super Lucro dobra o lucro da venda</li><li>Pista de prêmios premium</li><li>Vendedor automático</li><li>Garagens exclusivas e desconto no CarPass</li></ul>
+      ${S.club ? `<h3>✓ Você é membro</h3>${btn('seller',`Vendedor automático: ${S.seller ? 'ligado' : 'desligado'}`,'','lime')}<p>Com o jogo aberto, ele vende um carro a cada 45 segundos com pequena margem.</p>` : btn('fake','Simular adesão por R$ 12,90','club','lime')}</section>`;
+  },
+  eventos() {
+    return `<h1>Eventos</h1><p>Participação automática contra bots. Os prêmios caem no caixa quando o período termina.</p><div class="grid">${Object.entries(COMPS).map(([id,e]) => `<article class="card event"><h2>${e.title}</h2><p>${e.text}</p>${standings(id).map((x,i) => `<div class="line"><span>${i + 1}º ${x[0]}<br>${x[1]} vendas</span><b>${e.prizes[i] ? money(e.prizes[i]) : ''}</b></div>`).join('')}</article>`).join('')}</div>`;
+  },
+  ranking() {
+    const rows = [['Garagem Sul',9e6],['NinaMotors',3.2e6],['TurboLéo',1.4e6],['Dudu V8',650000],['Lia Garage',240000],['Você',worth()]].sort((a,b) => b[1] - a[1]);
+    return `<h1>Ranking</h1><p>Patrimônio, com adversários simulados.</p>${rows.map((r,i) => `<div class="item"><b>${i + 1}º ${r[0]}</b><span>${money(r[1])}</span></div>`).join('')}`;
+  },
+  wrapped() {
+    const b = Object.entries(S.brands).sort((a,b) => b[1] - a[1])[0];
+    return `<h1>Seu Wrapped</h1><div class="grid">${[['Vendas',S.sold],['Resultado total',money(S.profit)],['Melhor venda',money(S.best)],['Calotes',S.defaults],['Marca favorita',b ? b[0] : 'Nenhuma ainda']].map(x => `<article class="card event"><small>${x[0]}</small><h1>${x[1]}</h1></article>`).join('')}</div>`;
+  },
+  config() { return `<h1>Configurações</h1><p>O progresso fica salvo somente neste navegador.</p>${btn('reset','Apagar progresso')}`; }
+};
+function marketCards() {
+  const list = CARS.filter(c => name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body));
+  const order = { price:(a,b) => price(a) - price(b), cv:(a,b) => b.cv - a.cv, deal:(a,b) => (S.trends[a.id] || 0) - (S.trends[b.id] || 0), fav:(a,b) => S.fav.includes(b.id) - S.fav.includes(a.id) };
+  return list.sort(order[filter.sort]).map(c => {
+    let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
+    if (c.tag === 'pass' && !S.pass) { label = '🔒 Liberar com CarPass'; a = 'pass'; off = false; }
+    if (c.tag === 'frag') { label = `💜 Trocar 6 fragmentos (${S.frags}/6)`; off = S.frags < 6; }
+    return `<article class="card">${btn('fav',S.fav.includes(c.id) ? '❤️' : '♡',c.id,'heart')}${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<small>PREÇO DE COMPRA</small> ${trend(c)}<div class="price">${money(price(c))}</div>${btn(a,label,c.id,'primary wide',off)}</article>`;
+  }).join('') || '<p>Nenhum carro encontrado.</p>';
+}
+function render() {
+  shell(); $('#main').innerHTML = views[page](); save();
+  if (page === 'vendas') enableDrag();
+  const m = $('#messages'); if (m) m.scrollTop = m.scrollHeight;
+}
+
+/* ---------- Negociação ---------- */
+function openNegotiation(uid) {
+  const list = S.stock.filter(x => fits(S.client, byId(x.id)));
+  if (!list.length) {
+    const cars = CARS.filter(c => available(c) && fits(S.client,c) && price(c) <= S.cash).slice(0,6);
+    return modal(`<div class="pad"><h2>Nenhum carro compatível no estoque</h2><p>${cars.length ? 'Compre um destes e continue a negociação:' : 'Você também não tem caixa para um compatível no Mercado. Dispense o cliente ou venda um carro.'}</p>${cars.map(c => btn('buyneg',`${photo(c)}<span>${name(c)}<br>${money(price(c))}</span>`,c.id,'pick')).join('')}</div>`);
+  }
+  const item = list.find(x => x.uid === uid) || list.find(x => x.id === S.client.target) || list[0];
+  N = { uid:item.uid, price:round(price(byId(item.id)) * 1.08), ipva:false, boost:false, speech:'', counter:0 };
+  drawNegotiation();
+}
+function drawNegotiation() {
+  const list = S.stock.filter(x => fits(S.client, byId(x.id))), item = S.stock.find(x => x.uid === N.uid), c = byId(item.id), p = price(c);
+  modal(`<div class="neg"><div class="pad"><h2>${S.client.name}</h2><span class="badge ${S.client.risk ? 'down' : 'ok'}">Calote: ${S.client.risk}%</span> <span class="badge ok">Paciência ${'●'.repeat(S.client.patience)}</span>
+    <div class="stock">${list.map(x => { const k = byId(x.id); return btn('choose',`${photo(k)}<span>${name(k)} ${k.id === S.client.target ? `<span class="badge ok">+${S.client.bonus}%</span>` : ''}<br><small>Custo ${money(x.cost)} · mercado ${money(price(k))}</small></span>`,x.uid,`pick ${x.uid === N.uid ? 'on' : ''}`); }).join('')}</div>
+    ${N.speech ? `<div class="speech">💬 “${N.speech}” ${N.counter ? btn('counter',`Aceitar ${money(N.counter)}`,'','lime') : ''}</div>` : ''}
+    <div class="offer" id="offer"></div><input id="slider" aria-label="Valor da proposta" type="range" min="${round(p * .85)}" max="${round(p * 1.4)}" step="100" value="${N.price}">
+    <label class="option"><input id="ipva" type="checkbox" ${N.ipva ? 'checked' : ''} ${S.ipva ? '' : 'disabled'}><span><b>IPVA pago (${S.ipva})</b><br><small>+15 pontos na chance. Usado ao enviar a proposta.</small></span></label>
+    <label class="option"><input id="boost" type="checkbox" ${N.boost ? 'checked' : ''} ${S.boost ? '' : 'disabled'}><span><b>Super Lucro (${S.boost})</b><br><small>${S.club ? 'Dobra' : 'Aumenta em 50%'} o lucro se vender.</small></span></label></div>
+    <aside class="side"><small style="color:#cde4de">CHANCE DE FECHAR</small><div class="chance" id="chance"></div><div class="bar"><i id="chancebar"></i></div><p>Lucro potencial<br><b id="gain"></b></p>${btn('propose','Fazer proposta →','','lime wide')}</aside></div>`);
+  updateNegotiation();
+}
+function updateNegotiation() {
+  const item = S.stock.find(x => x.uid === N.uid), v = chance();
+  $('#offer').textContent = money(N.price); $('#chance').textContent = v + '%'; $('#chancebar').style.width = v + '%'; $('#gain').textContent = money(N.price - item.cost);
+}
+function finishNegotiation(value) {
+  if (!sell(N.uid, value, S.client.risk, S.client.special, N.boost)) return render();
+  S.chats = S.chats.filter(h => S.stock.some(x => x.uid === h.uid));
+  closeModal(); S.last = null; nextClient(); render();
+}
+
+/* ---------- Chat ---------- */
+function reply(h, text, mine = 0) { h.messages.push([mine, text]); }
+function closeChat(h) { S.chats = S.chats.filter(x => x !== h); chatId = null; }
+function impatient(h, text) {
+  h.patience--;
+  if (h.patience <= 0) { toast(`${h.name} desistiu da negociação.`); closeChat(h); } else reply(h, text);
+}
+function chatSale(h, value) {
+  if (sell(h.uid, value, 0, false, false)) S.chats = S.chats.filter(x => x.uid !== h.uid);
+  render();
+}
+function parseMoney(text) {
+  const m = text.toLowerCase().match(/(\d[\d.]*)(?:,(\d+))?\s*(milh(?:ão|ões|oes|ao)|mil|mi|k)?/);
+  if (!m) return 0;
+  // Ponto seguido de três dígitos é milhar; nos demais casos é decimal.
+  const whole = /^\d{1,3}(\.\d{3})+$/.test(m[1]) ? m[1].replace(/\./g,'') : m[1];
+  let n = parseFloat(m[2] ? `${whole.replace(/\./g,'')}.${m[2]}` : whole);
+  if (m[3]) n *= m[3] === 'mil' || m[3] === 'k' ? 1000 : 1e6; else if (n < 1000) n *= 1000;
+  return Math.round(n);
+}
+function chatText(text) {
+  const h = S.chats.find(x => x.id === chatId); if (!h || !text.trim()) return;
+  reply(h, text.trim(), 1); const n = parseMoney(text);
+  if (!n) reply(h, 'Entendi. Mas qual valor você consegue fazer?');
+  else if (n <= h.max) { toast(`${h.name}: “Fechado!”`); return chatSale(h, n); }
+  else {
+    h.offer = Math.max(h.offer, round(h.offer + (h.max - h.offer) * rand(.35,.7)));
+    impatient(h, n > h.max * 1.2 ? `Aí ficou longe. Consigo chegar a ${money(h.offer)}.` : `Está quase! Que tal ${money(h.offer)}?`);
+  }
+  render();
+}
+
+/* ---------- Prêmios, premium e eventos ---------- */
+function rewardText(r) {
+  return [r.cash && money(r.cash), r.pist && `${r.pist} pistões`, r.ipva && `${r.ipva} IPVAs`, r.frags && `${r.frags} fragmentos`, r.box && 'Caixa premiada', r.car && name(byId(r.car))].filter(Boolean).join(' + ');
+}
+function trackModal() {
+  const cell = (row, i, vip) => {
+    const key = `${vip}-${i}`, done = S.claimed.includes(key), left = row[0] - S.trophies;
+    const button = done ? btn('', '✓ Recebido','','wide',true) : left > 0 ? btn('',`🔒 Faltam ${left}`,'','wide',true) : vip && !S.club ? btn('club','Liberar com Club','','primary wide') : btn('claim','Coletar',key,'primary wide');
+    return `<div class="card ${vip ? 'vip' : ''}"><small>${vip ? '👑 CLUB' : 'GRÁTIS'}</small><h3>${rewardText(row[vip + 1])}</h3>${button}</div>`;
+  };
+  modal(`<div class="challenge" style="border-radius:0;padding:28px"><small style="color:#cde4de">TEMPORADA DE 7 DIAS</small><h1>Pistas de prêmios</h1>🏆 ${S.trophies} troféus · venda normal +1 · especial +3</div><div class="pad">${TRACK.map((r,i) => `<div class="track">${cell(r,i,0)}<b>🏆<br>${r[0]}</b>${cell(r,i,1)}</div>`).join('')}</div>`);
+}
+function openCrate() { crate = { taps:0, level:0 }; drawCrate(); }
+function drawCrate() {
+  const r = RARITIES[crate.level], done = crate.taps >= 3;
+  modal(`<div class="crate pad"><h2>Caixa Garagem</h2><b style="color:${r[3]}">${r[0]}</b><br><button class="${crate.taps ? 'shake' : ''}" data-a="tap" aria-label="Abrir caixa" ${done ? 'disabled' : ''}>🧰</button>${done ? `<h2>${money(r[1])} + ${r[2]} pistões</h2>${btn('collect','✓ Coletar prêmio','','primary wide')}` : `<p>Toque mais ${3 - crate.taps} vez(es)</p>`}</div>`,'small');
+}
+function clubModal() { modal(views.club()); }
+function pix(id) {
+  const cost = { club:'12,90', pass:S.club ? '8,50' : '20,00', p1000:'4,90', p5000:'14,90' }[id];
+  modal(`<div class="pad"><h2>Pix simulado</h2><div class="offer">R$ ${cost}</div><p>Isto é uma demonstração. Não há cobrança, chave Pix ou coleta de dados.</p>${btn('paid','Simular pagamento aprovado',id,'primary wide')}</div>`,'small');
+}
+function standings(id, final = false) {
+  const now = new Date(), day = (now.getHours() * 60 + now.getMinutes()) / 1440;
+  const part = final ? 1 : id === 'day' ? day : ((now.getDay() + 6) % 7 + day) / 7;
+  return [...COMPS[id].bots.map(b => [b[0], Math.floor(b[1] * part)]), ['Você',S.comp[id].n]].sort((a,b) => b[1] - a[1]);
+}
+function rollover() {
+  let changed = false;
+  for (const id of Object.keys(COMPS)) {
+    const key = id === 'day' ? dateKey() : weekKey();
+    if (S.comp[id].k === key) continue;
+    const place = standings(id,true).findIndex(x => x[0] === 'Você'), prize = COMPS[id].prizes[place];
+    if (prize && S.comp[id].n) { S.cash += prize; toast(`🏆 ${COMPS[id].title}: ${place + 1}º lugar, ${money(prize)}!`); }
+    S.comp[id] = { k:key, n:0 }; changed = true;
+  }
+  if (Date.now() - S.season > WEEK) { S.season = Date.now(); S.trophies = 0; S.claimed = []; changed = true; toast('Nova temporada iniciada.'); }
+  return changed;
+}
+
+/* ---------- Ações dos botões ---------- */
+const act = {
+  go(v) { page = v; render(); scrollTo(0,0); }, close: closeModal, club: clubModal, track: trackModal,
+  dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
+  undo() { if (!S.last || (!S.club && !S.undo)) return; if (!S.club) S.undo--; S.client = S.last; S.last = null; render(); },
+  fav(id) { S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav,id]; render(); },
+  buy(id) {
+    const c = byId(id), cost = price(c);
+    if (c.tag === 'frag') { if (S.frags < 6) return; S.frags -= 6; addCar(id,0); }
+    else { if (!available(c) || S.cash < cost) return; S.cash -= cost; addCar(id,cost); }
+    toast(`${name(c)} entrou no estoque.`); render();
+  },
+  buyneg(id) { const c = byId(id); if (S.cash < price(c)) return; S.cash -= price(c); const x = addCar(id,price(c)); render(); openNegotiation(x.uid); },
+  choose(v) { N.uid = +v; N.price = round(price(byId(S.stock.find(x => x.uid === N.uid).id)) * 1.08); N.counter = 0; N.speech = ''; drawNegotiation(); },
+  propose() {
+    const success = Math.random() * 100 < chance();
+    if (N.ipva) { S.ipva--; N.ipva = false; }
+    if (success) return finishNegotiation(N.price);
+    S.client.patience--;
+    if (S.client.patience <= 0) { toast(`${S.client.name} encerrou a conversa.`); closeModal(); nextClient(); return render(); }
+    const c = byId(S.stock.find(x => x.uid === N.uid).id);
+    N.counter = Math.min(N.price, round(reference(S.client,c) * rand(.94,1)));
+    N.speech = pick(['Gostei do carro, mas esse valor pesa.','Vi um parecido por menos. Vamos ajustar?','Estou perto de fechar, me ajuda no preço.']);
+    save(); drawNegotiation();
+  },
+  counter() { finishNegotiation(N.counter); },
+  quick(v) { const x = S.stock.find(i => i.uid === +v); if (!x) return; const p = round(price(byId(x.id)) * .92); if (sell(x.uid,p,0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); } },
+  theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
+  newchat() {
+    if (!S.stock.length) return toast('Compre um carro primeiro.');
+    if (S.chats.length >= (S.club ? 25 : 3)) return toast('Sua lista de conversas está cheia.');
+    const x = pick(S.stock), c = byId(x.id), profile = int(0,2), max = round(price(c) * rand(1.03,1.18)), offer = round(price(c) * rand(.88,.98));
+    const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:4, asked:false, used:[], messages:[[0,`Oi! O ${name(c)} ainda está disponível? Pensei em ${money(offer)}.`]] };
+    S.chats.push(h); chatId = h.id; render();
+  },
+  openchat(v) { chatId = +v; render(); },
+  ask() { const h = S.chats.find(x => x.id === chatId); h.asked = true; reply(h,'O que é mais importante para você?',1); reply(h,PROFILES[h.profile].hint); render(); },
+  argue(id) {
+    const h = S.chats.find(x => x.id === chatId); h.used.push(id); reply(h,ARGUMENTS[id][1],1);
+    if (PROFILES[h.profile].likes === id) { h.max = round(h.max * 1.05); h.offer = round(h.offer * 1.04); reply(h,`Era isso que eu queria ouvir. Posso subir para ${money(h.offer)}.`); }
+    else impatient(h,'Certo, mas isso não pesa muito na minha decisão.');
+    render();
+  },
+  deal() { const h = S.chats.find(x => x.id === chatId); chatSale(h,h.offer); },
+  fake: pix, pass() { if (!S.pass) pix('pass'); },
+  paid(id) {
+    if (id === 'club' && !S.club) { S.club = true; S.pist += 30000; S.frags += 6; }
+    if (id === 'pass') S.pass = true;
+    if (id === 'p1000') S.pist += 1000;
+    if (id === 'p5000') S.pist += 5000;
+    closeModal(); toast('Compra simulada aprovada.'); render();
+  },
+  spend(id) {
+    const cost = { ipva:100, boost:180, box:150 }[id]; if (S.pist < cost) return;
+    S.pist -= cost; if (id === 'ipva') S.ipva += 5; if (id === 'boost') S.boost += 3;
+    render(); if (id === 'box') openCrate();
+  },
+  claim(key) {
+    const [vip,i] = key.split('-').map(Number), row = TRACK[i];
+    if (S.claimed.includes(key) || S.trophies < row[0] || (vip && !S.club)) return;
+    const r = row[vip + 1]; S.claimed.push(key);
+    ['cash','pist','ipva','frags'].forEach(k => S[k] += r[k] || 0); if (r.car) addCar(r.car,0);
+    render(); if (r.box) openCrate(); else trackModal();
+  },
+  tap() { if (!crate || crate.taps >= 3) return; crate.taps++; if (crate.level < 3 && Math.random() < .38) crate.level++; drawCrate(); },
+  collect() { if (!crate || crate.taps < 3) return; const r = RARITIES[crate.level]; S.cash += r[1]; S.pist += r[2]; closeModal(); render(); },
+  seller() { S.seller = !S.seller; render(); },
+  reset() { if (confirm('Apagar todo o progresso?')) { S = fresh(); newTrends(); S.client = makeClient(); chatId = null; page = 'vendas'; closeModal(); render(); } }
+};
+
+/* ---------- Entradas do usuário ---------- */
+document.addEventListener('click', e => {
+  if (e.target.id === 'modal' && !crate) return closeModal();
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset.v);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'slider') { N.price = +e.target.value; updateNegotiation(); }
+  if (e.target.id === 'search') { filter.q = e.target.value; $('#cars').innerHTML = marketCards(); }
+});
+document.addEventListener('change', e => {
+  const { id, value, checked } = e.target;
+  if (id === 'ipva' || id === 'boost') { N[id] = checked; updateNegotiation(); }
+  if (id === 'body' || id === 'sort') { filter[id] = value; $('#cars').innerHTML = marketCards(); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'chatform') { e.preventDefault(); chatText(e.target.elements.text.value); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !crate) return closeModal();
+  if (page !== 'vendas' || $('#modal').innerHTML || e.repeat) return;
+  if (e.key === 'ArrowLeft') act.dismiss();
+  if (e.key === 'ArrowRight') act.accept();
+});
+function enableDrag() {
+  const el = $('#client'); let start = null, dx = 0;
+  el.onpointerdown = e => { if (!e.target.closest('button,a')) { start = e.clientX; dx = 0; el.setPointerCapture(e.pointerId); } };
+  el.onpointermove = e => { if (start !== null) { dx = e.clientX - start; el.style.transform = `translateX(${dx}px) rotate(${dx / 35}deg)`; } };
+  el.onpointerup = () => { if (start === null) return; start = null; el.style.transform = ''; if (dx > 110) act.accept(); else if (dx < -110) act.dismiss(); };
+  el.onpointercancel = () => { start = null; el.style.transform = ''; };
+}
+
+/* ---------- Início e relógio ---------- */
+if (!Object.keys(S.trends).length) newTrends();
+if (!S.client) S.client = makeClient();
+rollover(); render();
+setInterval(() => { if (rollover()) { save(); if (!$('#modal').innerHTML && page !== 'chat') render(); } }, 30000);
+setInterval(() => {
+  if (!S.club || !S.seller || !S.stock.length || $('#modal').innerHTML || page === 'chat') return;
+  const x = pick(S.stock);
+  if (sell(x.uid, round(price(byId(x.id)) * rand(1.01,1.06)),0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); }
+}, 45000);
