@@ -124,13 +124,14 @@
     return saveQueue;
   }
 
-  window.playerCloudFlush = () => flushSave();
+  window.playerCloudFlush = async () => { if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); await flushSave(); if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); };
   window.playerCloudReload = async () => {
     if (!activeUid) return false;
     const snap = await cloud.db.collection('players').doc(activeUid).get();
     if (!snap.exists || !snap.data().state) return false;
     cloudRevision = Number(snap.data().revision || 0);
     pendingState = null;
+    cloudConflict = false;
     window.S = { ...window.S, ...snap.data().state };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
     return true;
