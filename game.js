@@ -37,11 +37,12 @@ const fresh = () => ({
 });
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
-try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
+// O estado de cada conta é carregado exclusivamente de players/{uid} após autenticação.
 S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.vipActive=!!S.vipActive; S.vipRewardLevel=Number(S.vipRewardLevel)||0; S.eventProgress=S.eventProgress||{}; S.eventClaimed=Array.isArray(S.eventClaimed)?S.eventClaimed:[]; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
 let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const order={price:(a,b)=>price(a)-price(b),deal:(a,b)=>(price(b)-b.price)-(price(a)-a.price),cv:(a,b)=>(b.cv||0)-(a.cv||0),fav:(a,b)=>Number(S.fav.includes(b.id))-Number(S.fav.includes(a.id))};
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } if(window.playerCloudSave)window.playerCloudSave(S); };
+const save = () => { const uid=window.PLAYER_USER&&window.PLAYER_USER.uid; if(!uid)return; try { localStorage.setItem(`${SAVE}:${uid}`, JSON.stringify(S)); } catch { /* cache local opcional */ } if(window.playerCloudSave)window.playerCloudSave(S); };
+window.createFreshPlayerState = () => fresh();
 
 /* ---------- Economia ---------- */
 const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
@@ -428,7 +429,7 @@ const act = {
   playerLogout(){if(window.dealerFirebase)window.dealerFirebase.auth.signOut();closeModal();toast('Sessão encerrada.');render();},
   restoreGuest(){if(!confirm('Restaurar o progresso visitante deste dispositivo? Isso substituirá o progresso atual da conta.'))return;if(window.restoreGuestProgress&&window.restoreGuestProgress()){closeModal();toast('Progresso visitante restaurado e sincronizado.');}else toast('Não foi encontrado um backup visitante.');},
   category(v) { filter.category = v; render(); },
-  account(){modal('<div class="pad"><h2>Conta STRADALE</h2><p>Crie uma conta ou entre para sincronizar seu progresso entre dispositivos. Você também pode continuar como visitante.</p><form id="playerAuthForm" class="account-form"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha<input name="password" type="password" minlength="6" autocomplete="current-password" required></label><div class="row"><button name="mode" value="signin" class="primary">Entrar</button><button name="mode" value="signup" class="lime">Criar conta</button></div></form><p id="playerAuthStatus" class="muted"></p>'+(window.PLAYER_USER?'<p>Conectado como '+esc(window.PLAYER_USER.email||'jogador')+'</p><button data-a="playerLogout">Sair da conta</button>':'')+(window.HAS_GUEST_BACKUP?'<button data-a="restoreGuest">Restaurar progresso visitante deste dispositivo</button>':'')+'<button data-a="close">Fechar</button></div>');},
+  account(){const u=window.PLAYER_USER;modal('<div class="pad"><h2>Conta STRADALE</h2><p>Seu progresso está vinculado à sua conta e sincronizado com a nuvem.</p><p><b>'+esc(u&&u.displayName||u&&u.email||'Jogador')+'</b></p><p class="muted" id="playerAuthStatus">'+esc(window.PLAYER_CLOUD_STATUS||'Conta conectada.')+'</p><button data-a="playerLogout" class="primary">Sair da conta</button><button data-a="close">Fechar</button></div>');},
   close: closeModal, club: clubModal, track: trackModal,
   dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
   undo() { if (!S.last || (!S.club && !S.undo)) return; if (!S.club) S.undo--; S.client = S.last; S.last = null; render(); },

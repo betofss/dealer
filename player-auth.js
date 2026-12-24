@@ -1,248 +1,94 @@
-/* STRADALE cloud persistence: authenticated progress is stored in Firestore. */
+/* STRADALE: mandatory Firebase Authentication + per-account Firestore persistence. */
 (() => {
-  const cloud = window.dealerFirebase;
-  if (!cloud) {
-    console.error('Firebase não inicializado; o progresso permanece apenas local.');
-    return;
-  }
-
-  const SAVE_KEY = 'garagem44-v1';
-  let saveTimer = null;
-  let pendingState = null;
-  let saveQueue = Promise.resolve();
-  let loading = false;
-  let activeUid = null;
-  let lastSavedAt = 0;
-  let cloudRevision = 0;
-  let cloudConflict = false;
-  let unsubscribePlayer = null;
-
-  window.PLAYER_USER = null;
-  window.HAS_GUEST_BACKUP = false;
-  window.PLAYER_CLOUD_STATUS = 'offline';
-
-  const setStatus = message => {
-    const el = document.querySelector('#playerAuthStatus');
-    if (el) el.textContent = message;
-    window.PLAYER_CLOUD_STATUS = message;
-  };
-  const cloneState = state => JSON.parse(JSON.stringify(state || {}));
-
-  window.restoreGuestProgress = () => {
-    try {
-      const raw = localStorage.getItem('stradale-guest-backup');
-      if (!raw) return false;
-      window.S = { ...window.S, ...JSON.parse(raw) };
-      localStorage.removeItem('stradale-guest-backup');
-      window.HAS_GUEST_BACKUP = false;
-      if (typeof window.render === 'function') window.render();
-      return true;
-    } catch (e) {
-      console.warn('Falha ao restaurar o progresso visitante.', e);
-      return false;
-    }
-  };
-
-  async function writeProgress(uid, state) {
-    const snapshot = cloneState(state);
-    const playerRef = cloud.db.collection('players').doc(uid);
-    const user = window.PLAYER_USER;
-    let nextRevision = cloudRevision;
-    await cloud.db.runTransaction(async tx => {
-      const current = await tx.get(playerRef);
-      const remoteRevision = current.exists ? Number(current.data().revision || 0) : 0;
-      if (remoteRevision !== cloudRevision) {
-        cloudConflict = true;
-        throw new Error('CONFLICT: existe um progresso mais recente salvo em outro dispositivo. Recarregue a página antes de continuar para evitar sobrescrever dados.');
-      }
-      nextRevision = remoteRevision + 1;
-      tx.set(playerRef, {
-        uid,
-        email: user && user.email || null,
-        state: snapshot,
-        schemaVersion: 3,
-        revision: nextRevision,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-    });
-    cloudRevision = nextRevision;
-
-    // Mantém o ranking derivado do mesmo snapshot salvo, sem atrasar o save principal.
-    let playerProfile = {};
-    try {
-      const profileSnap = await cloud.db.collection('playerProfiles').doc(uid).get();
-      if (profileSnap.exists) playerProfile = profileSnap.data() || {};
-    } catch (e) { console.warn('Perfil não pôde ser carregado para o ranking.', e); }
-    const elo = Math.max(600, Number(snapshot.elo || 1000));
-    const profit = Math.max(0, Number(snapshot.profit || 0));
-    const inventory = Array.isArray(snapshot.stock) ? snapshot.stock : [];
-    const stockValue = inventory.reduce((sum, item) => sum + Math.max(0, Number(item.cost || 0)), 0);
-    const worth = Math.max(0, Number(snapshot.cash || 0)) + stockValue;
-    const division = elo >= 2400 ? 'Global · Mundo' : elo >= 2100 ? 'Diamante · Continente' : elo >= 1800 ? 'Platina · País' : elo >= 1500 ? 'Ouro · Estado' : elo >= 1200 ? 'Prata · Cidade' : 'Bronze · Bairro';
-    const sold = Math.max(0, Number(snapshot.sold || 0));
-    const thresholds = [0,50000,150000,350000,700000,1200000,2000000,3500000,6000000,10000000,18000000,30000000,50000000,80000000,120000000,180000000,260000000,360000000,500000000,700000000,950000000,1300000000,1800000000,2500000000,3500000000,5000000000,7000000000,10000000000,15000000000,22000000000,32000000000];
-    const level = Math.max(1, Math.min(30, thresholds.filter(x => profit + sold * 2500 >= x).length));
-    await cloud.db.collection('leaderboard').doc(uid).set({
-      uid,
-      name: playerProfile.playerName || (user && (user.displayName || (user.email || '').split('@')[0])) || 'Concessionária',
-      playerName: playerProfile.playerName || '',
-      dealerName: playerProfile.dealerName || '',
-      logoUrl: playerProfile.logoUrl || '',
-      allianceId: playerProfile.allianceId || null,
-      elo, division, level, worth,
-      salesValue: Math.max(0, Number(snapshot.soldValue || 0)),
-      sales: sold,
-      bestSale: Math.max(0, Number(snapshot.bestSale || 0)),
-      bestProfit: Math.max(0, Number(snapshot.best || 0)),
-      stockCount: inventory.length,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-    lastSavedAt = Date.now();
-  }
-
-  function flushSave() {
-    clearTimeout(saveTimer);
-    if (!activeUid || loading || !pendingState) return saveQueue;
-    const uid = activeUid;
-    const state = pendingState;
-    pendingState = null;
-    saveQueue = saveQueue.catch(() => {}).then(async () => {
-      if (activeUid !== uid) return;
-      try {
-        await writeProgress(uid, state);
-        setStatus('☁️ Progresso salvo na nuvem.');
-      } catch (e) {
-        console.error('Falha ao salvar o progresso na nuvem.', e);
-        // Retém o snapshot para uma nova tentativa, sem perder o save local.
-        if (activeUid === uid) pendingState = state;
-        setStatus(cloudConflict
-          ? '⚠️ Conflito de sincronização: há progresso mais recente em outro dispositivo. Recarregue a página para carregar a versão da nuvem.'
-          : '⚠️ Não foi possível salvar na nuvem. O progresso continua salvo neste navegador; tente novamente.');
-        if (!cloudConflict && navigator.onLine) setTimeout(flushSave, 5000);
-      }
-    });
-    return saveQueue;
-  }
-
-  window.playerCloudFlush = async () => { if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); await flushSave(); if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); };
-  window.playerCloudReload = async () => {
-    if (!activeUid) return false;
-    const snap = await cloud.db.collection('players').doc(activeUid).get();
-    if (!snap.exists || !snap.data().state) return false;
-    cloudRevision = Number(snap.data().revision || 0);
-    pendingState = null;
-    cloudConflict = false;
-    window.S = { ...window.S, ...snap.data().state };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
-    return true;
-  };
-
-  window.playerCloudSave = state => {
-    if (!activeUid || loading) return;
-    try { pendingState = cloneState(state); }
-    catch (e) { console.warn('Estado não pôde ser preparado para sincronização.', e); return; }
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(flushSave, 700);
-  };
-
-  // Tenta concluir uma gravação quando o jogador troca de aba ou fecha a página.
-  window.addEventListener('online', () => { if (pendingState && !cloudConflict) flushSave(); });
-  setInterval(() => { if (pendingState && activeUid && !cloudConflict) flushSave(); }, 15000);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushSave();
+ const cloud=window.dealerFirebase,gate=document.getElementById('authGate'),app=document.getElementById('gameApp');
+ const flow=document.getElementById('introFlow'),authScreen=document.getElementById('authScreen'),loadingScreen=document.getElementById('authLoading'),statusNode=document.getElementById('playerAuthStatus');
+ const SAVE_KEY='garagem44-v1';let saveTimer=null,pendingState=null,saveQueue=Promise.resolve(),loading=false,activeUid=null,cloudRevision=0,cloudConflict=false,unsubscribePlayer=null,introIndex=0,authMode='signup';
+ window.PLAYER_USER=null;window.HAS_GUEST_BACKUP=false;window.PLAYER_CLOUD_STATUS='offline';
+ const localKey=uid=>SAVE_KEY+':'+uid,cloneState=state=>JSON.parse(JSON.stringify(state||{}));
+ const setStatus=message=>{if(statusNode)statusNode.textContent=message;window.PLAYER_CLOUD_STATUS=message;};
+ function showIntro(){if(gate)gate.hidden=false;if(app)app.hidden=true;if(flow)flow.hidden=false;if(authScreen)authScreen.hidden=true;if(loadingScreen)loadingScreen.hidden=true;
+  document.querySelectorAll('[data-intro-slide]').forEach((s,i)=>{s.hidden=i!==introIndex;s.classList.toggle('active',i===introIndex);});
+  const c=document.getElementById('introCounter');if(c)c.textContent=String(introIndex+1).padStart(2,'0')+' / 04';
+  document.querySelectorAll('.intro-dots i').forEach((d,i)=>d.classList.toggle('active',i===introIndex));
+  const b=document.getElementById('introBack');if(b)b.hidden=introIndex===0;const n=document.getElementById('introNext');if(n)n.innerHTML=introIndex===3?'Criar minha conta <span>→</span>':'Continuar <span>→</span>';
+ }
+ function showAuth(){if(gate)gate.hidden=false;if(app)app.hidden=true;if(flow)flow.hidden=true;if(authScreen)authScreen.hidden=false;if(loadingScreen)loadingScreen.hidden=true;setAuthMode(authMode);}
+ function showLoading(message){if(gate)gate.hidden=false;if(app)app.hidden=true;if(flow)flow.hidden=true;if(authScreen)authScreen.hidden=true;if(loadingScreen)loadingScreen.hidden=false;const n=document.getElementById('authLoadingText');if(n)n.textContent=message||'Verificando sua sessão segura…';}
+ function showGame(){if(gate)gate.hidden=true;if(app)app.hidden=false;}
+ function setAuthMode(mode){authMode=mode==='signin'?'signin':'signup';const signup=authMode==='signup';
+  document.querySelectorAll('[data-auth-mode]').forEach(b=>b.classList.toggle('active',b.dataset.authMode===authMode));
+  document.querySelectorAll('.signup-only').forEach(label=>{label.hidden=!signup;const input=label.querySelector('input');if(input)input.required=signup;});
+  const title=document.getElementById('authTitle'),sub=document.getElementById('authSubtitle'),submit=document.getElementById('authSubmit'),pw=document.querySelector('#playerAuthForm [name="password"]');
+  if(title)title.textContent=signup?'Crie sua conta.':'Bem-vindo de volta.';
+  if(sub)sub.textContent=signup?'Seu progresso será salvo na nuvem e ficará disponível quando você voltar.':'Entre para continuar de onde parou. Seu progresso está esperando.';
+  if(submit){submit.value=authMode;submit.innerHTML=signup?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}
+  if(pw)pw.autocomplete=signup?'new-password':'current-password';
+  setStatus(signup?'Ao continuar, você concorda em jogar seguindo as regras da STRADALE.':'Use o e-mail e a senha cadastrados na STRADALE.');
+ }
+ function failClosed(message){loading=false;showAuth();setStatus(message||'Não foi possível validar sua conta e carregar seu progresso. Tente novamente.');}
+ document.getElementById('introNext')?.addEventListener('click',()=>{if(introIndex<3){introIndex++;showIntro();}else showAuth();});
+ document.getElementById('introBack')?.addEventListener('click',()=>{introIndex=Math.max(0,introIndex-1);showIntro();});
+ document.getElementById('introSkip')?.addEventListener('click',showAuth);
+ document.getElementById('authBackToIntro')?.addEventListener('click',()=>{introIndex=0;showIntro();});
+ document.querySelectorAll('[data-auth-mode]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.authMode)));
+ async function ensurePlayerProfile(user,requestedName){
+  const ref=cloud.db.collection('playerProfiles').doc(user.uid);
+  const fallback=(user.displayName||(user.email||'').split('@')[0]||'Jogador').trim().slice(0,24);
+  await cloud.db.runTransaction(async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists){const name=requestedName||fallback;tx.set(ref,{uid:user.uid,playerName:name,dealerName:name+' Motors',logoUrl:'',createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});}
+   else if(requestedName)tx.set(ref,{playerName:requestedName,dealerName:requestedName+' Motors',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
   });
-  window.addEventListener('pagehide', () => { flushSave(); });
-
-  cloud.auth.onAuthStateChanged(async user => {
-    clearTimeout(saveTimer);
-    if (unsubscribePlayer) { unsubscribePlayer(); unsubscribePlayer = null; }
-    activeUid = user ? user.uid : null;
-    window.PLAYER_USER = user || null;
-    pendingState = null;
-    cloudRevision = 0;
-    cloudConflict = false;
-
-    if (!user) {
-      setStatus('Visitante: progresso salvo somente neste navegador. Entre na conta para salvar na nuvem.');
-      if (typeof window.render === 'function') window.render();
-      return;
-    }
-
-    loading = true;
-    setStatus('☁️ Carregando progresso da sua conta…');
-    try {
-      const ref = cloud.db.collection('players').doc(user.uid);
-      const snap = await ref.get();
-      if (activeUid !== user.uid) return;
-
-      if (snap.exists && snap.data().state) {
-        // Preserva uma cópia do progresso local antes de carregar o progresso da conta.
-        try {
-          const local = localStorage.getItem(SAVE_KEY);
-          if (local) {
-            localStorage.setItem('stradale-guest-backup', local);
-            window.HAS_GUEST_BACKUP = true;
-          }
-        } catch (e) {}
-        cloudRevision = Number(snap.data().revision || 0);
-        window.S = { ...window.S, ...snap.data().state };
-        setStatus('☁️ Progresso da nuvem carregado. Suas próximas alterações serão salvas automaticamente.');
-      } else {
-        // Primeiro login: migra o progresso local atual para a conta.
-        cloudRevision = 0;
-        await writeProgress(user.uid, window.S);
-        setStatus('☁️ Seu progresso local foi migrado para a nuvem.');
-      }
-    } catch (e) {
-      console.error('Falha ao carregar o progresso da conta.', e);
-      setStatus('⚠️ Não foi possível acessar a nuvem. Confira sua conexão e as regras do Firestore.');
-    } finally {
-      loading = false;
-    }
-
-    unsubscribePlayer = cloud.db.collection('players').doc(user.uid).onSnapshot(remote => {
-      if (!remote.exists || activeUid !== user.uid) return;
-      const data = remote.data() || {}, revision = Number(data.revision || 0);
-      if (pendingState && revision !== cloudRevision) {
-        cloudConflict = true;
-        setStatus('⚠️ O servidor atualizou seu progresso em outra operação. Recarregue para sincronizar antes de continuar.');
-        return;
-      }
-      cloudRevision = revision;
-      if (data.state && !pendingState) {
-        window.S = { ...window.S, ...data.state };
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
-      }
-    }, error => console.warn('Sincronização em tempo real indisponível.', error));
-
-    try {
-      const lb = await cloud.db.collection('leaderboard').orderBy('elo', 'desc').limit(50).get();
-      window.DEALER_LEADERBOARD = lb.docs.map(d => d.data());
-    } catch (e) { console.warn('Ranking global indisponível.', e); }
-
-    if (typeof window.render === 'function') window.render();
-  });
-
-  document.addEventListener('submit', async e => {
-    if (e.target.id !== 'playerAuthForm') return;
-    e.preventDefault();
-    const form = e.target;
-    const values = new FormData(form);
-    const email = String(values.get('email') || '').trim();
-    const password = String(values.get('password') || '');
-    const mode = e.submitter && e.submitter.value || 'signin';
-    setStatus('Conectando…');
-    try {
-      if (mode === 'signup') await cloud.auth.createUserWithEmailAndPassword(email, password);
-      else await cloud.auth.signInWithEmailAndPassword(email, password);
-      setStatus('Conta conectada. Sincronizando seu progresso…');
-      setTimeout(() => {
-        const modal = document.querySelector('#modal');
-        if (modal) modal.innerHTML = '';
-      }, 500);
-    } catch (err) {
-      setStatus(err.message || 'Não foi possível entrar.');
-    }
-  });
+ }
+ async function writeProgress(uid,state){
+  const snapshot=cloneState(state),playerRef=cloud.db.collection('players').doc(uid);let nextRevision=cloudRevision;
+  await cloud.db.runTransaction(async tx=>{const current=await tx.get(playerRef),remote= current.exists?Number(current.data().revision||0):0;
+   if(remote!==cloudRevision){cloudConflict=true;throw new Error('CONFLICT: existe um progresso mais recente salvo em outro dispositivo. Recarregue a página antes de continuar.');}
+   nextRevision=remote+1;tx.set(playerRef,{uid,email:window.PLAYER_USER&&window.PLAYER_USER.email||null,state:snapshot,schemaVersion:4,revision:nextRevision,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  });cloudRevision=nextRevision;
+  const profileSnap=await cloud.db.collection('playerProfiles').doc(uid).get(),profile=profileSnap.exists?profileSnap.data()||{}:{};
+  const elo=Math.max(600,Number(snapshot.elo||1000)),profit=Math.max(0,Number(snapshot.profit||0)),inventory=Array.isArray(snapshot.stock)?snapshot.stock:[],worth=Math.max(0,Number(snapshot.cash||0))+inventory.reduce((s,x)=>s+Math.max(0,Number(x.cost||0)),0),sold=Math.max(0,Number(snapshot.sold||0));
+  const thresholds=[0,50000,150000,350000,700000,1200000,2000000,3500000,6000000,10000000,18000000,30000000,50000000,80000000,120000000,180000000,260000000,360000000,500000000,700000000,950000000,1300000000,1800000000,2500000000,3500000000,5000000000,7000000000,10000000000,15000000000,22000000000,32000000000];
+  const division=elo>=2400?'Global · Mundo':elo>=2100?'Diamante · Continente':elo>=1800?'Platina · País':elo>=1500?'Ouro · Estado':elo>=1200?'Prata · Cidade':'Bronze · Bairro';
+  await cloud.db.collection('leaderboard').doc(uid).set({uid,name:profile.playerName||'Concessionária',playerName:profile.playerName||'',dealerName:profile.dealerName||'',logoUrl:profile.logoUrl||'',allianceId:profile.allianceId||null,elo,division,level:Math.max(1,Math.min(30,thresholds.filter(x=>profit+sold*2500>=x).length)),worth,salesValue:Math.max(0,Number(snapshot.soldValue||0)),sales:sold,bestSale:Math.max(0,Number(snapshot.bestSale||0)),bestProfit:Math.max(0,Number(snapshot.best||0)),stockCount:inventory.length,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ }
+ function flushSave(){clearTimeout(saveTimer);if(!activeUid||loading||!pendingState)return saveQueue;const uid=activeUid,state=pendingState;pendingState=null;
+  saveQueue=saveQueue.catch(()=>{}).then(async()=>{if(activeUid!==uid)return;try{await writeProgress(uid,state);try{localStorage.setItem(localKey(uid),JSON.stringify(state));}catch(_){}setStatus('☁️ Progresso salvo na nuvem.');}
+   catch(e){console.error('Falha ao salvar o progresso na nuvem.',e);if(activeUid===uid)pendingState=state;setStatus(cloudConflict?'⚠️ Há uma versão mais recente em outro dispositivo. Recarregue a página.':'⚠️ Falha ao salvar na nuvem. Verifique sua conexão.');if(!cloudConflict&&navigator.onLine)setTimeout(flushSave,5000);}
+  });return saveQueue;
+ }
+ window.playerCloudFlush=async()=>{if(cloudConflict)throw new Error('Sincronização em conflito. Recarregue a página antes de operar.');await flushSave();if(cloudConflict)throw new Error('Sincronização em conflito. Recarregue a página antes de operar.');};
+ window.playerCloudReload=async()=>{if(!activeUid)return false;const snap=await cloud.db.collection('players').doc(activeUid).get();if(!snap.exists||!snap.data().state)return false;cloudRevision=Number(snap.data().revision||0);pendingState=null;cloudConflict=false;window.S={...window.S,...snap.data().state};try{localStorage.setItem(localKey(activeUid),JSON.stringify(window.S));}catch(_){}return true;};
+ window.playerCloudSave=state=>{if(!activeUid||loading)return;try{pendingState=cloneState(state);}catch(e){console.warn('Estado não pôde ser preparado.',e);return;}clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,700);};
+ window.addEventListener('online',()=>{if(pendingState&&!cloudConflict)flushSave();});setInterval(()=>{if(pendingState&&activeUid&&!cloudConflict)flushSave();},15000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave();});window.addEventListener('pagehide',()=>{flushSave();});
+ if(!cloud||!cloud.auth||!cloud.db){showLoading('O serviço de autenticação está indisponível.');setStatus('Falha ao conectar ao Firebase. Atualize a página ou tente novamente mais tarde.');return;}
+ cloud.auth.onAuthStateChanged(async user=>{
+  clearTimeout(saveTimer);if(unsubscribePlayer){unsubscribePlayer();unsubscribePlayer=null;}activeUid=user?user.uid:null;window.PLAYER_USER=user||null;pendingState=null;cloudRevision=0;cloudConflict=false;
+  if(!user){loading=false;window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;showIntro();return;}
+  loading=true;showLoading('Carregando seu perfil e seu progresso…');setStatus('☁️ Validando sua conta e carregando o progresso…');
+  try{
+   await ensurePlayerProfile(user);if(activeUid!==user.uid)return;const ref=cloud.db.collection('players').doc(user.uid),snap=await ref.get();if(activeUid!==user.uid)return;
+   if(snap.exists&&snap.data().state){cloudRevision=Number(snap.data().revision||0);window.S={...window.S,...snap.data().state};}
+   else{window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;cloudRevision=0;await writeProgress(user.uid,window.S);}
+   try{localStorage.setItem(localKey(user.uid),JSON.stringify(window.S));}catch(_){}
+   const lb=await cloud.db.collection('leaderboard').orderBy('elo','desc').limit(50).get();window.DEALER_LEADERBOARD=lb.docs.map(d=>d.data());if(activeUid!==user.uid)return;
+   loading=false;showGame();if(typeof window.render==='function')window.render();setStatus('☁️ Conta conectada. Seu progresso está salvo na nuvem.');
+  }catch(e){console.error('Falha ao iniciar a conta STRADALE.',e);failClosed('Não foi possível carregar seu perfil/progresso no Firestore. O jogo continua bloqueado para proteger seus dados. '+(e.message||'Tente novamente.'));return;}
+  unsubscribePlayer=cloud.db.collection('players').doc(user.uid).onSnapshot(remote=>{if(!remote.exists||activeUid!==user.uid)return;const data=remote.data()||{},revision=Number(data.revision||0);
+   if(pendingState&&revision!==cloudRevision){cloudConflict=true;setStatus('⚠️ O servidor atualizou seu progresso em outra operação. Recarregue para sincronizar.');return;}
+   cloudRevision=revision;if(data.state&&!pendingState){window.S={...window.S,...data.state};try{localStorage.setItem(localKey(user.uid),JSON.stringify(window.S));}catch(_){}if(typeof window.render==='function')window.render();}
+  },e=>console.warn('Sincronização em tempo real indisponível.',e));
+ },e=>{console.error('Falha no estado de autenticação Firebase.',e);failClosed('Não foi possível verificar sua sessão. Recarregue a página para tentar novamente.');});
+ document.addEventListener('submit',async event=>{
+  if(event.target.id!=='playerAuthForm')return;event.preventDefault();const values=new FormData(event.target),email=String(values.get('email')||'').trim().toLowerCase(),password=String(values.get('password')||''),playerName=String(values.get('playerName')||'').trim().replace(/\s+/g,' ').slice(0,24),confirmPassword=String(values.get('confirmPassword')||''),mode=authMode;
+  if(!email||!password)return setStatus('Informe seu e-mail e sua senha.');
+  if(mode==='signup'&&playerName.length<2)return setStatus('Escolha um nome de jogador com pelo menos 2 caracteres.');
+  if(mode==='signup'&&password!==confirmPassword)return setStatus('As senhas não coincidem.');
+  if(mode==='signup'&&password.length<6)return setStatus('A senha precisa ter pelo menos 6 caracteres.');
+  const submit=document.getElementById('authSubmit');if(submit){submit.disabled=true;submit.textContent=mode==='signup'?'Criando sua conta…':'Entrando…';}setStatus('Conectando ao Firebase Authentication…');
+  try{if(mode==='signup'){const credential=await cloud.auth.createUserWithEmailAndPassword(email,password);await credential.user.updateProfile({displayName:playerName});await ensurePlayerProfile(credential.user,playerName);}else await cloud.auth.signInWithEmailAndPassword(email,password);setStatus('Conta validada. Preparando sua concessionária…');}
+  catch(e){const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre em vez de criar outra.','auth/invalid-email':'O endereço de e-mail não é válido.','auth/weak-password':'A senha é muito fraca. Use pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/user-disabled':'Esta conta foi desativada.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.','auth/network-request-failed':'Falha de conexão. Verifique sua internet.'};setStatus(messages[e.code]||e.message||'Não foi possível autenticar sua conta.');if(submit){submit.disabled=false;submit.innerHTML=mode==='signup'?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}}
+ });
+ showIntro();
 })();
