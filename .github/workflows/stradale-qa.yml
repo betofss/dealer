@@ -21,6 +21,7 @@ jobs:
           node --check admin.js
           node --check functions/index.js
           node --check functions/domain.js
+          node --check functions/emulator/qa.js
       - name: Domain tests
         working-directory: functions
         run: |
@@ -28,4 +29,4 @@ jobs:
           npm test
           npm run lint
       - name: Firebase emulator end-to-end QA
-        run: npx --yes firebase-tools@13 emulators:exec --project dealer-game-dc61a --only auth,firestore,functions "cd functions && npm run test:emulator"
+        run: npx --yes firebase-tools@13 emulators:exec --project dealer-game-dc61a --only auth,firestore,functions,pubsub "cd functions && npm run test:emulator"
