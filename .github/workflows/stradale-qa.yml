@@ -27,3 +27,5 @@ jobs:
           npm install
           npm test
           npm run lint
+      - name: Firebase emulator end-to-end QA
+        run: npx --yes firebase-tools@13 emulators:exec --project dealer-game-dc61a --only auth,firestore,functions "cd functions && npm run test:emulator"
