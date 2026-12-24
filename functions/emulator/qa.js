@@ -114,9 +114,14 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  state=(await db.collection('players').doc(uid).get()).data().state;
  const profile=(await db.collection('playerProfiles').doc(uid).get()).data();
  assert.equal(state.business.branches.length,1);
- assert.equal(state.collectibles[0].id,'apartment-01');
- assert.equal(profile.showcase[0].id,'apartment-01');
+ assert.equal(state.business.specializations.length,1);
+ assert.equal(state.business.employees.length,1);
+ assert.equal(state.business.marketing,2);
+ assert.equal(state.collectibles.length,4);
+ assert.equal(profile.showcase.length,4);
  assert.equal(state.boost,1);
+ assert.equal(state.repairKits,1);
+ assert.equal(state.crates,1);
  // NPC purchase and sale: all counterparties are game-controlled dealerships.
  const listing=(await db.collection('npcListings').doc(uid).get()).data().offers[0];
  await invoke('buyNpcVehicle',player.idToken,{listingId:listing.id});
