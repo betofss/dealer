@@ -18,6 +18,34 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await db.collection('playerProfiles').doc(uid).set({uid,playerName:'Solo QA',dealerName:'Minha Garagem'});
  await invoke('refreshNpcMarket',player.idToken,{});
  await invoke('refreshSoloEvents',player.idToken,{});
+ await invoke('refreshSoloFactions',player.idToken,{});
+ const faction=(await db.collection('npcFactions').doc('liga-premium').get()).data();
+ assert.equal(faction.name,'Liga Premium');
+ await invoke('joinNpcFaction',player.idToken,{factionId:'liga-premium'});
+ await invoke('contributeNpcFaction',player.idToken,{factionId:'liga-premium',amount:25000});
+ await invoke('researchNpcFaction',player.idToken,{factionId:'liga-premium'});
+ await invoke('completeNpcFactionMission',player.idToken,{factionId:'liga-premium'});
+ assert.equal((await db.collection('npcFactionMembers').doc(uid).get()).data().status,'active');
+ assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).data().research,1);
+ await invoke('refreshNpcAuctions',player.idToken,{});
+ let auction=(await db.collection('soloAuctions').doc('active').get()).data();
+ assert.ok(auction.lots.length>0);
+ const lot=auction.lots[0],bid=Math.ceil(lot.currentBid*1.05);
+ await invoke('placeSoloAuctionBid',player.idToken,{lotId:lot.id,amount:bid});
+ assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+lot.id).get()).data().reserved,bid);
+ const cashAfterBid=(await db.collection('players').doc(uid).get()).data().state.cash;
+ const contractSell=await invoke('createNpcContract',player.idToken,{kind:'sell',vehicleUid:1,dealerId:'npc-0'});
+ await invoke('respondNpcContract',player.idToken,{contractId:contractSell.contractId,decision:'reject'});
+ const beforeBuy=(await db.collection('players').doc(uid).get()).data().state.cash;
+ const contractBuy=await invoke('createNpcContract',player.idToken,{kind:'buy',dealerId:'npc-0'});
+ const afterReserve=(await db.collection('players').doc(uid).get()).data().state.cash;
+ assert.ok(afterReserve<beforeBuy);
+ await invoke('respondNpcContract',player.idToken,{contractId:contractBuy.contractId,decision:'reject'});
+ assert.equal((await db.collection('players').doc(uid).get()).data().state.cash, beforeBuy);
+ const seasonBoard=await invoke('getSoloSeasonBoard',player.idToken,{});
+ assert.ok(Array.isArray(seasonBoard.npcRanking));
+ assert.ok(seasonBoard.npcRanking.some(x=>x.isPlayer));
+
  // Single-player bank, loan and investment.
  await invoke('requestBankLoan',player.idToken,{amount:50000});
  const loan=(await db.collection('bankLoans').doc(uid).get()).data();
@@ -57,6 +85,6 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(season.stats.sales,5);
  assert.equal(season.stats.events,100);
  assert.equal((await db.collection('seasons').doc('current').get()).exists,false);
- console.log('STRADALE solo QA: one player, NPC trades, personal season/events, bank, business, collectibles and shop passed.');
+ console.log('STRADALE full solo QA: one player, NPC factions/treasury/research/missions, auction reservations, NPC contracts, ranking/events, NPC trade, bank, dealership, collectibles and shop passed.');
  process.exit(0);
 })().catch(error=>{console.error(error);process.exit(1);});
