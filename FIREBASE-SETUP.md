@@ -1,21 +1,25 @@
-# Configuração Firebase do Dealer
+# Configuração Firebase da STRADALE
 
-## Esta etapa habilita
+## Recursos habilitados
 - Login administrativo por Firebase Authentication (e-mail/senha).
-- Catálogo, tendências de mercado e limite diário globais em public/game.
-- Painel em /admin.html.
-- Progresso individual continua no localStorage nesta etapa. Saldo, compras, vendas e garagem ainda NÃO são economia online autoritativa.
+- Catálogo, tendências, categorias, vitrine, eventos e coleções globais em `public/game`.
+- Progresso individual de cada jogador em `players/{uid}`.
+- Central ADM/GM em `/admin.html`, com ferramentas para adicionar dinheiro, pistões, fragmentos, peças VIP e veículos.
 
-## Configuração obrigatória
-1. Authentication > Sign-in method: habilite E-mail/senha.
-2. Authentication > Users: crie o usuário administrador.
-3. Copie o UID e substitua COLOQUE_AQUI_O_UID_ADMIN em firestore.rules.
-4. Publique as regras no Firestore > Rules ou use firebase deploy --only firestore:rules.
-5. Confirme que o Firestore está criado no projeto dealer-game-dc61a.
-6. Abra /admin.html, entre e clique em Importar catálogo atual para criar public/game.
+## Configuração e publicação
+1. Em Firebase Authentication > Sign-in method, habilite E-mail/senha.
+2. Em Authentication > Users, crie/identifique a conta administrativa.
+3. O UID autorizado no painel e nas regras é `x30qwCumZybB9E2C2T2MocohrOA2`. Se trocar a conta administradora, atualize o UID em `admin.js` e `firestore.rules`.
+4. Publique as regras atualizadas em Firestore > Rules ou execute `firebase deploy --only firestore:rules` no projeto correto.
+5. Confirme que o Firestore está ativo no projeto `dealer-game-dc61a`.
+6. Faça login em `/admin.html`. A aba **Jogadores / GM** carrega sua própria conta automaticamente; também é possível informar o UID de outro jogador.
+7. Na aba **Veículos**, use **Importar catálogo atual** para publicar o catálogo inicial em `public/game`.
 
-## Segurança
-A apiKey Web identifica o projeto e é pública. Nunca coloque service-account JSON, chave privada ou credenciais administrativas no frontend. Para produção, prefira custom claims atribuídas por Admin SDK em ambiente confiável e regras com request.auth.token.admin == true.
+## Permissões
+- O administrador autorizado pode ler e atualizar documentos de todos os jogadores para operações GM.
+- Cada jogador continua podendo ler e salvar apenas o próprio documento.
+- O documento global `public/game` só pode ser alterado pela conta administrativa.
+- Não coloque service-account JSON, chaves privadas ou credenciais administrativas no frontend.
 
-## Próxima etapa necessária para multiplayer real
-Ações que alteram dinheiro, estoque individual, pistões, fragmentos, recompensas e vendas devem migrar para Cloud Functions com transações e validação no servidor. Não habilite escrita pública na coleção players nem no documento global. As regras atuais deixam cada usuário acessar apenas o próprio documento, mas isso não é suficiente para proteger uma economia competitiva.
+## Observação importante sobre economia
+O painel GM grava diretamente o documento de progresso do jogador no Firestore. As alterações aparecem no próximo carregamento/sincronização da conta. Para uma economia competitiva em produção, o próximo reforço de segurança é migrar concessões e vendas para Cloud Functions com validação no servidor e trilha de auditoria.
