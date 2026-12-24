@@ -8,7 +8,7 @@ A STRADALE permanece **single-player**. Os sistemas chamados de globais são apr
 2. **Leilões NPC:** lotes de veículos, lances do jogador contra lances automáticos de NPC, reserva de dinheiro, devolução da reserva quando superado e liquidação/transfência agendada.
 3. **Contratos NPC:** propostas de compra e venda com concessionárias NPC, decisão do NPC, confirmação/recusa pelo jogador, prazo, reserva e transferência transacional.
 4. **Temporadas:** pontuação individual, classificação contra rivais NPC e premiação pessoal ao encerrar a temporada.
-5. **Eventos:** pool de dez desafios, seleção administrativa de um a dez desafios e rotação a cada dez minutos, com progresso individual e pontos.
+5. **Eventos:** pool de dez desafios, seleção administrativa de um a dez desafios e rotação a cada dez minutos, com progresso individual, pontuação e classificação contra rivais NPC.
 6. **NPCs:** oito concessionárias com identidade, patrimônio, nível, ofertas e histórico de negociações.
 7. **Banco:** empréstimos, juros, amortização, investimentos com três perfis de risco e liquidação agendada.
 8. **Concessionária:** filiais, especializações, funcionários e marketing, com operação diária.
