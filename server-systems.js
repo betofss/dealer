@@ -4,6 +4,7 @@
  const db=cloud.db,api=firebase.app().functions('southamerica-east1');
  const $=s=>document.querySelector(s),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const call=(n,d)=>api.httpsCallable(n)(d),user=()=>cloud.auth.currentUser;
+ const mutate=async(n,d)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const result=await mutate(n,d);if(window.playerCloudReload)await window.playerCloudReload();return result;};
  let tab='home',busy=false;
  const eventOptions=[['sales-rush','Corrida de vendas'],['profit-hunt','Caça ao lucro'],['popular-cars','Ícones populares'],['luxury-deals','Negócios de luxo'],['alliance-drive','Força coletiva'],['auction-bidder','Disputa global'],['bank-saver','Reserva financeira'],['showroom','Vitrine de prestígio'],['branch-growth','Expansão comercial'],['npc-trader','Mercado aquecido']];
  const tabs=['home','alliance','auction','contract','bank','business','collection','shop','npc','season'];
