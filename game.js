@@ -111,7 +111,7 @@ function sell(uid, value, risk, special, boosted) {
   }
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
-  recordConfiguredEventSale(c.brand);
+  recordConfiguredEventSale(c);
   S.cash += received; S.profit += gain; S.sold++; S.soldValue = Math.max(0,Number(S.soldValue)||0) + received; S.bestSale=Math.max(Number(S.bestSale)||0,received); S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
@@ -229,7 +229,7 @@ const views = {
   eventos() {
     const clock=ms=>{if(ms<=0)return 'ENCERRADO';const total=Math.floor(ms/1000),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
     const live=S.ferrariEvent?'<article class="card event"><h2>🏎️ Desafio Ferrari ATIVO</h2><p>Venda Ferraris antes do encerramento. Seu placar: '+S.ferrariEvent.playerSales+' · Concorrentes: '+S.ferrariEvent.botSales+'</p><h2 class="event-clock" data-countdown="'+S.ferrariEvent.endsAt+'">'+clock(S.ferrariEvent.endsAt-Date.now())+'</h2><b>Tempo restante</b></article>':'<article class="card event"><h2>Eventos surpresa</h2><p>Próximo evento em aproximadamente '+Math.max(1,Math.ceil((S.nextEventAt-Date.now())/60000))+' minutos.</p></article>';
-    const configured=(window.DEALER_EVENTS||[]).filter(ev=>ev.enabled!==false).map(ev=>{const n=Number(S.eventProgress[ev.id])||0,goal=Math.max(1,Number(ev.goal)||1),done=S.eventClaimed.includes(ev.id),start=Number(ev.startsAt)||0,end=Number(ev.endsAt)||0,remaining=end-Date.now(),status=done?'Prêmio recebido':start>Date.now()?'Começa em breve':end&&remaining<=0?'Encerrado':n>=goal?'Meta concluída':'Em andamento',rewards=[ev.rewardCash?money(ev.rewardCash):'',ev.rewardFrags?ev.rewardFrags+' fragmentos':'',ev.rewardPistons?ev.rewardPistons+' pistões':'',(ev.rewardVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', ')].filter(Boolean).join(' · ');return '<article class="card event"><h2>'+esc(ev.title||'Evento especial')+'</h2><p>'+esc(ev.description||'')+'</p><p>Marca: '+esc(ev.brand||'Todas')+' · Progresso '+Math.min(n,goal)+'/'+goal+'</p><div class="bar"><i style="width:'+Math.min(100,n/goal*100)+'%"></i></div><b>'+status+'</b>'+(end&&remaining>0?'<h2 class="event-clock" data-countdown="'+end+'">'+clock(remaining)+'</h2><small>Tempo restante — conclua antes do prazo!</small>':start>Date.now()?'<p>Início: '+new Date(start).toLocaleString('pt-BR')+'</p>':'')+'<p>Recompensas: '+(rewards||'A definir')+'</p></article>';}).join('');
+    const configured=(window.DEALER_EVENTS||[]).filter(ev=>ev.enabled!==false).map(ev=>{const n=Number(S.eventProgress[ev.id])||0,goal=Math.max(1,Number(ev.goal)||1),done=S.eventClaimed.includes(ev.id),start=Number(ev.startsAt)||0,end=Number(ev.endsAt)||0,remaining=end-Date.now(),status=done?'Prêmio recebido':start>Date.now()?'Começa em breve':end&&remaining<=0?'Encerrado':n>=goal?'Meta concluída':'Em andamento',targets=(ev.targetVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', '),rewards=[ev.rewardCash?money(ev.rewardCash):'',ev.rewardFrags?ev.rewardFrags+' fragmentos':'',ev.rewardPistons?ev.rewardPistons+' pistões':'',(ev.rewardVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', ')].filter(Boolean).join(' · ');return '<article class="card event"><h2>'+esc(ev.title||'Evento especial')+'</h2><p>'+esc(ev.description||'')+'</p><p>Marca: '+esc(ev.brand||'Todas')+(targets?' · Modelos: '+esc(targets):'')+' · Progresso '+Math.min(n,goal)+'/'+goal+'</p><div class="bar"><i style="width:'+Math.min(100,n/goal*100)+'%"></i></div><b>'+status+'</b>'+(end&&remaining>0?'<h2 class="event-clock" data-countdown="'+end+'">'+clock(remaining)+'</h2><small>Tempo restante — conclua antes do prazo!</small>':start>Date.now()?'<p>Início: '+new Date(start).toLocaleString('pt-BR')+'</p>':'')+'<p>Recompensas: '+(rewards||'A definir')+'</p></article>';}).join('');
     return live+configured+`<h1>Eventos</h1><p>O relógio é atualizado em tempo real. Complete os objetivos antes do prazo e confira os prêmios em dinheiro, pistões, fragmentos e veículos.</p><div class="grid">${Object.entries(COMPS).map(([id,e]) => `<article class="card event"><h2>${e.title}</h2><p>${e.text}</p>${standings(id).map((x,i) => `<div class="line"><span>${i + 1}º ${x[0]}<br>${x[1]} vendas</span><b>${e.prizes[i] ? money(e.prizes[i]) : ''}</b></div>`).join('')}</article>`).join('')}</div>`;
   },
   ranking() {
@@ -373,14 +373,16 @@ function tickVip(){
  for(let n=0;n<elapsed;n++){const count=1+Math.floor(level/3);for(let i=0;i<count;i++){const idx=S.vipPartCursor%VIP_PARTS.length;S.parts[idx]=(S.parts[idx]||0)+1;S.vipPartCursor++;}S.cash+=5000*level;S.pist+=100*level;S.frags+=Math.max(1,Math.floor(level/4));}
  S.vipLastClaim+=elapsed*cycle;toast('👑 VIP nível '+level+': recompensa recebida!');return true;
 }
-function recordConfiguredEventSale(brand){
+function recordConfiguredEventSale(vehicle){
+ const brand=typeof vehicle==='string'?vehicle:vehicle&&vehicle.brand,vehicleId=typeof vehicle==='object'&&vehicle?vehicle.id:null;
  (window.DEALER_EVENTS||[]).forEach(ev=>{
-  if(ev.enabled===false||(ev.brand&&ev.brand!==brand))return;
+  const targets=Array.isArray(ev.targetVehicleIds)?ev.targetVehicleIds:[];
+  if(ev.enabled===false||(ev.brand&&ev.brand!==brand)||(targets.length&&!targets.includes(vehicleId)))return;
   const now=Date.now();if((ev.startsAt&&now<Number(ev.startsAt))||(ev.endsAt&&now>Number(ev.endsAt)))return;
   if(S.eventClaimed.includes(ev.id))return;
   S.eventProgress[ev.id]=(Number(S.eventProgress[ev.id])||0)+1;const goal=Math.max(1,Number(ev.goal)||1);
   if(S.eventProgress[ev.id]>=goal){S.cash+=Number(ev.rewardCash)||0;S.frags+=Number(ev.rewardFrags)||0;S.pist+=Number(ev.rewardPistons)||0;
-   (ev.rewardVehicleIds||[]).forEach(id=>{const car=byId(id);if(car)addCar(id,0,{eventReward:true,auctionOnly:car.tag==='auction'});});
+   (ev.rewardVehicleIds||[]).forEach(id=>{const car=byId(id);if(car){addCar(id,0,{eventReward:true,auctionOnly:car.tag==='auction'});if(!S.collection.includes(id))S.collection.push(id);}});
    S.eventClaimed.push(ev.id);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
   }
  });
