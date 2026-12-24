@@ -92,13 +92,25 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(loan.balance>50000);
  await invoke('repayBankLoan',player.idToken,{amount:loan.balance});
  assert.equal((await db.collection('bankLoans').doc(uid).get()).data().status,'paid');
+ await invoke('investBank',player.idToken,{amount:10000,risk:'conservative'});
+ await invoke('investBank',player.idToken,{amount:10000,risk:'balanced'});
  await invoke('investBank',player.idToken,{amount:10000,risk:'aggressive'});
- const investment=(await db.collection('bankInvestments').where('uid','==',uid).get()).docs[0].data();
- assert.equal(investment.risk,'aggressive');
+ const investments=(await db.collection('bankInvestments').where('uid','==',uid).get()).docs.map(d=>d.data());
+ assert.deepEqual(investments.map(x=>x.risk).sort(),['aggressive','balanced','conservative']);
  // Dealership, collectibles, showcase and shop.
  await invoke('upgradeDealership',player.idToken,{kind:'branch'});
+ await invoke('upgradeDealership',player.idToken,{kind:'specialization'});
+ await invoke('upgradeDealership',player.idToken,{kind:'employee'});
+ await invoke('upgradeDealership',player.idToken,{kind:'marketing'});
  await invoke('buyCollectible',player.idToken,{kind:'property',itemId:'apartment-01',currency:'cash'});
+ await invoke('buyCollectible',player.idToken,{kind:'yacht',itemId:'yacht-01',currency:'cash'});
+ await invoke('buyCollectible',player.idToken,{kind:'jet',itemId:'jet-01',currency:'cash'});
+ await invoke('buyCollectible',player.idToken,{kind:'personalCar',itemId:'personal-car-01',currency:'cash'});
+ await invoke('buyShopItem',player.idToken,{item:'pistons',currency:'cash',price:1000,quantity:1});
+ await invoke('buyShopItem',player.idToken,{item:'fragments',currency:'cash',price:5000,quantity:1});
  await invoke('buyShopItem',player.idToken,{item:'boost',currency:'pist',price:20,quantity:1});
+ await invoke('buyShopItem',player.idToken,{item:'repair',currency:'frags',price:2,quantity:1});
+ await invoke('buyShopItem',player.idToken,{item:'crate',currency:'cash',price:25000,quantity:1});
  state=(await db.collection('players').doc(uid).get()).data().state;
  const profile=(await db.collection('playerProfiles').doc(uid).get()).data();
  assert.equal(state.business.branches.length,1);
