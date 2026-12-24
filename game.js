@@ -364,7 +364,7 @@ function recordConfiguredEventSale(brand){
   if(S.eventClaimed.includes(ev.id))return;
   S.eventProgress[ev.id]=(Number(S.eventProgress[ev.id])||0)+1;const goal=Math.max(1,Number(ev.goal)||1);
   if(S.eventProgress[ev.id]>=goal){S.cash+=Number(ev.rewardCash)||0;S.frags+=Number(ev.rewardFrags)||0;S.pist+=Number(ev.rewardPistons)||0;
-   (ev.rewardVehicleIds||[]).forEach(id=>{if(byId(id))addCar(id,0,{eventReward:true});});
+   (ev.rewardVehicleIds||[]).forEach(id=>{const car=byId(id);if(car)addCar(id,0,{eventReward:true,auctionOnly:car.tag==='auction'});});
    S.eventClaimed.push(ev.id);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
   }
  });
