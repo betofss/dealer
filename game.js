@@ -143,7 +143,7 @@ const views = {
       <div class="row between" style="margin-top:18px">${btn('dismiss','← Dispensar')}<small>Arraste ou use as setas</small>${btn('accept','Aceitar →','','primary')}</div></div>`;
   },
   mercado() {
-    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = [...new Set(['Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos',...CARS.map(c=>c.category).filter(Boolean)])];
+    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = [...new Set([...(window.DEALER_CATEGORIES||[]),'Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos',...CARS.map(c=>c.category).filter(Boolean)])];
     return `<h1>Mercado</h1><div class="category-strip">${['Todas',...categories].map(c => `<button data-a="category" data-v="${c === 'Todas' ? '' : c}" class="category-chip ${filter.category === (c === 'Todas' ? '' : c) ? 'selected' : ''}">${c}</button>`).join('')}</div><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
       <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
       <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
