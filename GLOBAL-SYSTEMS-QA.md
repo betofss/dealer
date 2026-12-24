@@ -17,9 +17,10 @@ cd functions
 npm install
 npm test
 npm run lint
+npm run test:emulator # executado automaticamente pelo GitHub Actions com Firebase Emulators
 ```
 
-The CI workflow also syntax-checks the game and dashboard scripts. The domain tests cover ELO divisions, bid increments, loan terms, season scoring, and the ten-event rotation.
+The CI workflow syntax-checks the game and dashboard scripts, runs domain tests, and starts Auth/Firestore/Functions emulators for two-player end-to-end checks. The emulator suite exercises alliance approval/research/missions, bid escrow and self-outbids, contract acceptance, loans, investments, business upgrades, collectible profile publishing, shop purchases, NPC trades, event progress, and admin event selection.
 
 ## Important QA boundary
 
