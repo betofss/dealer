@@ -78,6 +78,21 @@ const prestigeCars=[
 prestigeCars.forEach(c=>{c.category='Superesportivos';c.unlockAt=c.price>=200000000?100000000:c.price>=100000000?20000000:c.price>=50000000?8000000:2000000;});
 CARS.push(...prestigeCars);
 
+const executiveCars=[
+  car('r8-v10','Audi','R8 V10 Performance',2021,620,'Cupê',2100000,'Audi_R8_V10_Performance.jpg'),
+  car('911-turbo-s','Porsche','911 Turbo S',2023,650,'Cupê',2800000,'Porsche_911_Turbo_S.jpg'),
+  car('gtr-nismo','Nissan','GT-R Nismo',2021,600,'Cupê',1750000,'Nissan_GT-R_Nismo.jpg'),
+  car('amg-gt-black','Mercedes-AMG','GT Black Series',2021,730,'Cupê',3200000,'Mercedes-AMG_GT_Black_Series.jpg'),
+  car('mclaren-720s','McLaren','720S',2022,720,'Cupê',4500000,'McLaren_720S.jpg'),
+  car('huracan-sto','Lamborghini','Huracán STO',2022,640,'Cupê',6200000,'Lamborghini_Huracan_STO.jpg'),
+  car('488-pista','Ferrari','488 Pista',2019,720,'Cupê',7800000,'Ferrari_488_Pista.jpg'),
+  car('dbs-superleggera','Aston Martin','DBS Superleggera',2022,725,'Cupê',3900000,'Aston_Martin_DBS_Superleggera.jpg'),
+  car('continental-speed','Bentley','Continental GT Speed',2023,659,'Cupê',3100000,'Bentley_Continental_GT_Speed.jpg'),
+  car('bmw-m8-comp','BMW','M8 Competition',2023,625,'Cupê',1350000,'BMW_M8_Competition.jpg')
+];
+executiveCars.forEach(c=>{c.category='Luxo';c.unlockAt=c.price>=6000000?8000000:c.price>=3000000?2000000:500000;});
+CARS.push(...executiveCars);
+
 // Série CarPass: modelos separados do Mercado com preço especial de membro.
 const carPassCars=[
   car('carpass-senna','McLaren','Senna GTR',2020,825,'Cupê',125000000,'McLaren_Senna_GTR.jpg','pass'),
