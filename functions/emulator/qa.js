@@ -81,6 +81,9 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await db.collection('npcContracts').doc(acceptedSell.contractId).update({npcDecision:'accepted'});
  await invoke('respondNpcContract',player.idToken,{contractId:acceptedSell.contractId,decision:'accept'});
  assert.ok(!(await db.collection('players').doc(uid).get()).data().state.stock.some(x=>x.uid===1));
+ const eventBoard=await invoke('getSoloEventBoard',player.idToken,{});
+ assert.equal(eventBoard.events.length,3);
+ assert.ok(Array.isArray(eventBoard.ranking));
  const seasonBoard=await invoke('getSoloSeasonBoard',player.idToken,{});
  assert.ok(Array.isArray(seasonBoard.npcRanking));
  assert.ok(seasonBoard.npcRanking.some(x=>x.isPlayer));
