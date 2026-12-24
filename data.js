@@ -6,20 +6,18 @@ const car = (id, brand, model, year, cv, body, price, file, tag = '') =>
 const CARS = window.CARS = [
   car('golf','Volkswagen','Golf 1.4',2003,75,'Hatch',30000,'2003_Volkswagen_Golf_Match_-_1390cc_1.4_(75PS)_Petrol_-_Reflex_Silver_-_02-2025,_Front.jpg','pop'),
   car('uno','Fiat','Uno 1.4 Attractive',2011,88,'Hatch',32000,'2011_Fiat_Uno_1.4_Attractive.jpg','pop'),
-  car('fusca','Volkswagen','Fusca',1966,46,'Sedã',35000,'VW_Käfer_Baujahr_1966.jpg','pop'),
+  car('fusca','Volkswagen','Fusca',1966,46,'Sedã',35000,'VW_Käfer_Baujahr_1966.jpg','pop'), // Ícone global de vendas: VW Beetle/Fusca
   car('palio','Fiat','Palio 1.4 Attractive',2014,88,'Hatch',38000,'Fiat_Palio_1.4_Attractive_2014_(12280182114).jpg','pop'),
   car('c30','Volvo','C30 1.6',2010,100,'Hatch',45000,'Volvo_C30_1.6_front_20100918.jpg'),
   car('118i','BMW','118i',2008,136,'Hatch',50000,'BMW_E87_front_20080417.jpg'),
   car('mini','Mini','Cooper S Supercharged',2005,170,'Hatch',52000,'Mini Cooper S front.jpg'),
   car('b180','Mercedes-Benz','B180',2010,116,'Minivan',53000,'Mercedes B 180 NGT BlueEFFICIENCY (T245) Facelift front 20100605.jpg'),
-  car('gol','Volkswagen','Gol 1.0',2023,84,'Hatch',55000,'Volkswagen_Gol_Highline_2023_(53708009248)_(cropped).jpg','pop'),
+  car('gol','Volkswagen','Gol 1.0',2022,84,'Hatch',55000,'Volkswagen_Gol_Highline_2023_(53708009248)_(cropped).jpg','pop'),
   car('320i','BMW','320i',2008,156,'Sedã',58000,'2005-2008_BMW_320i_(E90)_sedan_(2011-07-17)_01.jpg'),
-  car('opala','Chevrolet','Opala De Luxo',1978,90,'Sedã',62000,'1978_Chevrolet_Opala_Deluxe_4dr.jpg'),
   car('civic','Honda','Civic 1.8',2013,140,'Sedã',64000,'2013_Honda_Civic_(FB2_MY13)_VTi-L_sedan_(2018-10-01)_01.jpg'),
   car('v40','Volvo','V40 T4',2013,180,'Hatch',78000,'2nd generation Volvo V40 T4 front.jpg'),
   car('corolla','Toyota','Corolla 1.8',2016,144,'Sedã',82000,'2016_Toyota_Corolla_(ZRE172R)_Ascent_sedan_(2017-01-15)_01.jpg'),
   car('onix','Chevrolet','Onix RS Turbo',2022,116,'Hatch',85000,'2022_Chevrolet_Onix_RS_1.0_Turbo.jpg'),
-  car('miata','Mazda','MX-5 Miata NA',1995,133,'Conversível',93000,'1995 Mazda MX-5 Miata in Classic Red, Front Left, 08-29-2022.jpg'),
   car('cla','Mercedes-Benz','CLA 200',2015,156,'Sedã',108000,'Mercedes-Benz CLA-Klasse Coupé (C117) CLA 200 (2015) (53327037365).jpg'),
   car('hrv','Honda','HR-V e:HEV',2023,131,'SUV',145000,'2023_Honda_HR-V_Advance_i-MMD_CVT_1.5.jpg'),
   car('a3','Audi','A3 Sedan',2021,150,'Sedã',175000,'Audi_A3_8Y_Sedan_IMG_5936.jpg'),
@@ -29,9 +27,7 @@ const CARS = window.CARS = [
   car('cayenne','Porsche','Cayenne',2024,353,'SUV',760000,'Porsche_Cayenne_(III,_Facelift)_–_f_01012025.jpg'),
   car('918','Porsche','918 Spyder',2015,887,'Conversível',12000000,'2015_Porsche_918_Spyder_Platinum_Silver_Metallic_SCD_24.jpg','pass'),
   car('p1','McLaren','P1',2014,916,'Cupê',14000000,'McLaren_P1.jpg','pass'),
-  car('f40','Ferrari','F40',1989,478,'Cupê',18000000,'F40_Ferrari_20090509.jpg','pass'),
   car('enzo','Ferrari','Enzo',2003,660,'Cupê',22000000,'Orange_Enzo_Ferrari_(7191948164).jpg','pass'),
-  car('f50','Ferrari','F50',1996,520,'Conversível',25000000,'1999_Ferrari_F50.jpg','pass'),
   car('laferrari','Ferrari','LaFerrari',2014,963,'Cupê',28000000,'LaFerrari_in_Beverly_Hills_(14563979888).jpg','pass'),
   car('sp3','Ferrari','Daytona SP3',2022,840,'Conversível',20000000,'Ferrari_Daytona_SP3_front_side_at_CF_2022.jpg','frag'),
   car('mistral','Bugatti','W16 Mistral',2024,1600,'Conversível',35000000,'Bugatti_Mistral_2.jpg','frag')
@@ -39,10 +35,6 @@ const CARS = window.CARS = [
 
 // Recompensas de eventos: dez Ferrari de coleção, exclusivos de leilão.
 CARS.push(
-  car('ferrari-250-gto','Ferrari','250 GTO',1962,300,'Cupê',85000000,'Ferrari_250_GTO_(1962).jpg','auction'),
-  car('ferrari-288-gto','Ferrari','288 GTO',1984,400,'Cupê',42000000,'Ferrari_288_GTO.jpg','auction'),
-  car('ferrari-f40lm','Ferrari','F40 LM',1994,720,'Cupê',65000000,'Ferrari_F40_LM.jpg','auction'),
-  car('ferrari-f50gt','Ferrari','F50 GT',1996,750,'Cupê',72000000,'Ferrari_F50_GT.jpg','auction'),
   car('ferrari-enzo-fxx','Ferrari','Enzo FXX',2005,800,'Cupê',68000000,'Ferrari_Enzo_FXX.jpg','auction'),
   car('ferrari-599xx','Ferrari','599XX',2010,730,'Cupê',38000000,'Ferrari_599XX.jpg','auction'),
   car('ferrari-fxxk','Ferrari','FXX-K',2015,1050,'Cupê',90000000,'Ferrari_FXX-K.jpg','auction'),
@@ -112,6 +104,27 @@ const carPassCars=[
 ];
 carPassCars.forEach(c=>{c.category='CarPass';c.carpassDiscount=.32;});
 CARS.push(...carPassCars);
+
+// Novos modelos de volume e segmentos contemporâneos.
+const volumeCars=[
+  car('prius','Toyota','Prius Hybrid',2021,121,'Hatch',145000,'Toyota_Prius_(XW50)_IMG_3451.jpg'),
+  car('model3','Tesla','Model 3 Long Range',2023,498,'Sedã',260000,'Tesla_Model_3_(2023)_IMG_0982.jpg'),
+  car('modely','Tesla','Model Y Long Range',2024,514,'SUV',310000,'Tesla_Model_Y_(2022)_IMG_0035.jpg'),
+  car('tiguan','Volkswagen','Tiguan R-Line',2023,220,'SUV',245000,'Volkswagen_Tiguan_III_IMG_2024.jpg'),
+  car('rav4','Toyota','RAV4 Hybrid',2023,222,'SUV',290000,'Toyota_RAV4_Hybrid_(XA50)_IMG_2022.jpg'),
+  car('crv','Honda','CR-V Hybrid',2024,204,'SUV',320000,'Honda_CR-V_(sixth_generation)_IMG_2023.jpg'),
+  car('mustang','Ford','Mustang GT',2022,450,'Cupê',520000,'Ford_Mustang_GT_(S550)_IMG_2022.jpg'),
+  car('camaro','Chevrolet','Camaro SS',2022,461,'Cupê',480000,'Chevrolet_Camaro_SS_(sixth_generation)_IMG_2021.jpg'),
+  car('m3','BMW','M3 Competition',2023,510,'Sedã',780000,'BMW_M3_Competition_G80_IMG_2023.jpg'),
+  car('c63','Mercedes-AMG','C 63 S',2022,510,'Sedã',690000,'Mercedes-AMG_C_63_S_W205_IMG_2022.jpg'),
+  car('taycan','Porsche','Taycan 4S',2023,571,'Sedã',850000,'Porsche_Taycan_4S_IMG_2023.jpg'),
+  car('urus','Lamborghini','Urus S',2023,666,'SUV',3200000,'Lamborghini_Urus_S_IMG_2023.jpg')
+];
+volumeCars.forEach(c=>{c.category=c.price>=500000?'Luxo':'Populares';c.unlockAt=c.price>=2000000?2000000:c.price>=500000?500000:0;});
+CARS.push(...volumeCars);
+const GLOBAL_SALES_CLASSICS = new Set(['fusca']);
+window.STRADALE_GLOBAL_SALES_CLASSICS = [...GLOBAL_SALES_CLASSICS];
+CARS.splice(0,CARS.length,...CARS.filter(c=>Number(c.year)>=2000||GLOBAL_SALES_CLASSICS.has(c.id)));
 
 const NAMES = ['Lorena Rodrigues','Sophia Freitas','Rafael Nunes','Camila Prado','Diego Martins','Helena Costa',
   'Bruno Tavares','Marina Lopes','Caio Ribeiro','Patrícia Moura','André Farias','Bianca Teles','Otávio Reis','Juliana Melo'];
