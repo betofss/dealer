@@ -2,9 +2,9 @@
 (() => {
  const cloud=window.dealerFirebase,gate=document.getElementById('authGate'),app=document.getElementById('gameApp');
  const flow=document.getElementById('introFlow'),authScreen=document.getElementById('authScreen'),loadingScreen=document.getElementById('authLoading'),statusNode=document.getElementById('playerAuthStatus');
- const SAVE_KEY='garagem44-v1',INTRO_KEY='stradale-intro-seen-v1';let initialAuthCheck=true,saveTimer=null,pendingState=null,saveQueue=Promise.resolve(),loading=false,activeUid=null,cloudRevision=0,cloudConflict=false,unsubscribePlayer=null,introIndex=0,authMode='signup',pendingSignupName=null;
+ const INTRO_KEY='stradale-intro-seen-v1';let saveTimer=null,pendingState=null,saveQueue=Promise.resolve(),loading=false,activeUid=null,cloudRevision=0,cloudConflict=false,unsubscribePlayer=null,introIndex=0,authMode='signup',pendingSignupName=null;
  window.PLAYER_USER=null;window.HAS_GUEST_BACKUP=false;window.PLAYER_CLOUD_STATUS='offline';
- const localKey=uid=>SAVE_KEY+':'+uid,cloneState=state=>JSON.parse(JSON.stringify(state||{}));
+ const cloneState=state=>JSON.parse(JSON.stringify(state||{}));
  const hasSeenIntro=()=>{try{return localStorage.getItem(INTRO_KEY)==='1';}catch(_){return false;}};
  const markIntroSeen=()=>{try{localStorage.setItem(INTRO_KEY,'1');}catch(_){} };
  function showEntryScreen(){if(hasSeenIntro())showAuth();else showIntro();}
@@ -56,12 +56,12 @@
   try{await cloud.db.collection('leaderboard').doc(uid).set({uid,name:profile.playerName||'Concessionária',playerName:profile.playerName||'',dealerName:profile.dealerName||'',logoUrl:profile.logoUrl||'',allianceId:profile.allianceId||null,elo,division,level:Math.max(1,Math.min(30,thresholds.filter(x=>profit+sold*2500>=x).length)),worth,salesValue:Math.max(0,Number(snapshot.soldValue||0)),sales:sold,bestSale:Math.max(0,Number(snapshot.bestSale||0)),bestProfit:Math.max(0,Number(snapshot.best||0)),stockCount:inventory.length,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}catch(error){console.warn('Ranking indisponível; entrada no jogo não será bloqueada.',error);}
  }
  function flushSave(){clearTimeout(saveTimer);if(!activeUid||loading||!pendingState)return saveQueue;const uid=activeUid,state=pendingState;pendingState=null;
-  saveQueue=saveQueue.catch(()=>{}).then(async()=>{if(activeUid!==uid)return;try{await writeProgress(uid,state);try{localStorage.setItem(localKey(uid),JSON.stringify(state));}catch(_){}setStatus('☁️ Progresso salvo na nuvem.');}
+  saveQueue=saveQueue.catch(()=>{}).then(async()=>{if(activeUid!==uid)return;try{await writeProgress(uid,state);setStatus('☁️ Progresso salvo na nuvem.');}
    catch(e){console.error('Falha ao salvar o progresso na nuvem.',e);if(activeUid===uid)pendingState=state;setStatus(cloudConflict?'⚠️ Há uma versão mais recente em outro dispositivo. Recarregue a página.':'⚠️ Falha ao salvar na nuvem. Verifique sua conexão.');if(!cloudConflict&&navigator.onLine)setTimeout(flushSave,5000);}
   });return saveQueue;
  }
  window.playerCloudFlush=async()=>{if(cloudConflict)throw new Error('Sincronização em conflito. Recarregue a página antes de operar.');await flushSave();if(cloudConflict)throw new Error('Sincronização em conflito. Recarregue a página antes de operar.');};
- window.playerCloudReload=async()=>{if(!activeUid)return false;const snap=await cloud.db.collection('players').doc(activeUid).get();if(!snap.exists||!snap.data().state)return false;cloudRevision=Number(snap.data().revision||0);pendingState=null;cloudConflict=false;window.S={...window.S,...snap.data().state};try{localStorage.setItem(localKey(activeUid),JSON.stringify(window.S));}catch(_){}return true;};
+ window.playerCloudReload=async()=>{if(!activeUid)return false;const snap=await cloud.db.collection('players').doc(activeUid).get();if(!snap.exists||!snap.data().state)return false;cloudRevision=Number(snap.data().revision||0);pendingState=null;cloudConflict=false;window.S={...window.S,...snap.data().state};return true;};
  window.playerCloudSave=state=>{if(!activeUid||loading)return;try{pendingState=cloneState(state);}catch(e){console.warn('Estado não pôde ser preparado.',e);return;}clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,700);};
  window.addEventListener('online',()=>{if(pendingState&&!cloudConflict)flushSave();});setInterval(()=>{if(pendingState&&activeUid&&!cloudConflict)flushSave();},15000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave();});window.addEventListener('pagehide',()=>{flushSave();});
@@ -89,7 +89,7 @@
      cloudRevision=1;
      await withTimeout(ref.set({uid:user.uid,email:user.email||null,state:cloneState(window.S),schemaVersion:4,revision:cloudRevision,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}),12000,'criar o primeiro salvamento');
     }
-    try{localStorage.setItem(localKey(user.uid),JSON.stringify(window.S));}catch(_){}
+    
     setStatus('☁️ Carregando recursos da concessionária…');
     try{const lb=await withTimeout(cloud.db.collection('leaderboard').orderBy('elo','desc').limit(50).get(),7000,'consultar o ranking');window.DEALER_LEADERBOARD=lb.docs.map(d=>d.data());}
     catch(error){console.warn('Ranking indisponível durante o login; seguindo sem ele.',error);window.DEALER_LEADERBOARD=[];}
@@ -100,7 +100,7 @@
      const data=remote.data()||{},revision=Number(data.revision||0);
      if(pendingState&&revision!==cloudRevision){cloudConflict=true;setStatus('⚠️ O servidor atualizou seu progresso em outra operação. Recarregue para sincronizar.');return;}
      cloudRevision=revision;
-     if(data.state&&!pendingState){window.S={...window.S,...data.state};try{localStorage.setItem(localKey(user.uid),JSON.stringify(window.S));}catch(_){}if(typeof window.render==='function')window.render();}
+     if(data.state&&!pendingState){window.S={...window.S,...data.state};if(typeof window.render==='function')window.render();}
     },error=>console.warn('Sincronização em tempo real indisponível.',error));
     return true;
    }catch(error){
@@ -113,20 +113,27 @@
   task.finally(()=>{if(bootstrapTasks.get(user.uid)===task)bootstrapTasks.delete(user.uid);}).catch(()=>{});
   return task;
  }
- cloud.auth.onAuthStateChanged(user=>{
-  clearTimeout(saveTimer);if(unsubscribePlayer){unsubscribePlayer();unsubscribePlayer=null;}
-  pendingState=null;cloudRevision=0;cloudConflict=false;
-  if(initialAuthCheck){
-   initialAuthCheck=false;
-   if(user){activeUid=null;window.PLAYER_USER=null;loading=false;showEntryScreen();cloud.auth.signOut().catch(error=>{console.error('Não foi possível encerrar a sessão anterior:',error);failClosed('Não foi possível abrir o acesso. Atualize a página e tente novamente.');});return;}
-  }
-  if(!user){
-   activeUid=null;window.PLAYER_USER=null;loading=false;
-   window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;showEntryScreen();return;
-  }
-  activeUid=user.uid;window.PLAYER_USER=user;
-  bootstrapUser(user).catch(()=>{});
- },error=>{console.error('Falha no estado de autenticação Firebase.',error);failClosed('Não foi possível verificar sua sessão. Recarregue a página para tentar novamente.');});
+ const authReady=cloud.auth.setPersistence(firebase.auth.Auth.Persistence.NONE).then(async()=>{
+  // A STRADALE starts disconnected on every page load. NONE keeps the authenticated
+  // session in memory only; an old browser-persisted session is explicitly cleared.
+  if(cloud.auth.currentUser)await cloud.auth.signOut();
+  cloud.auth.onAuthStateChanged(user=>{
+   clearTimeout(saveTimer);if(unsubscribePlayer){unsubscribePlayer();unsubscribePlayer=null;}
+   pendingState=null;cloudRevision=0;cloudConflict=false;
+   if(!user){
+    activeUid=null;window.PLAYER_USER=null;loading=false;
+    window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;
+    showEntryScreen();return;
+   }
+   activeUid=user.uid;window.PLAYER_USER=user;
+   bootstrapUser(user).catch(()=>{});
+  },error=>{console.error('Falha no estado de autenticação Firebase.',error);failClosed('Não foi possível verificar sua sessão. Recarregue a página para tentar novamente.');});
+  return true;
+ }).catch(error=>{
+  console.error('Não foi possível configurar sessão temporária do Firebase Auth.',error);
+  failClosed('Não foi possível preparar o acesso seguro. Verifique a conexão e tente novamente.');
+  return false;
+ });
  const authForm=document.getElementById('playerAuthForm');
  if(authForm)authForm.addEventListener('submit',async function handlePlayerAuthSubmit(event){
   if(!event||typeof event.preventDefault!=='function')return;
@@ -139,8 +146,8 @@
   if(mode==='signup'&&password!==confirmPassword)return setStatus('As senhas não coincidem.');
   if(mode==='signup'&&password.length<6)return setStatus('A senha precisa ter pelo menos 6 caracteres.');
   const submit=document.getElementById('authSubmit');if(submit){submit.disabled=true;submit.textContent=mode==='signup'?'Criando sua conta…':'Entrando…';}setStatus('Conectando ao Firebase Authentication…');
-  try{if(mode==='signup'){pendingSignupName=playerName;const credential=await cloud.auth.createUserWithEmailAndPassword(email,password);await credential.user.updateProfile({displayName:playerName});await bootstrapUser(credential.user);}else{const credential=await cloud.auth.signInWithEmailAndPassword(email,password);await bootstrapUser(credential.user);}setStatus('☁️ Conta conectada. Seu progresso está salvo na nuvem.');}
-  catch(e){pendingSignupName=null;const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre em vez de criar outra.','auth/invalid-email':'O endereço de e-mail não é válido.','auth/weak-password':'A senha é muito fraca. Use pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/user-disabled':'Esta conta foi desativada.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.','auth/network-request-failed':'Falha de conexão. Verifique sua internet.','permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.','firestore/permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.'};setStatus(messages[e.code]||e.message||'Não foi possível autenticar sua conta.');if(submit){submit.disabled=false;submit.innerHTML=mode==='signup'?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}}
+  try{if(!await authReady)throw new Error('O serviço de autenticação ainda não está pronto. Atualize a página e tente novamente.');if(mode==='signup'){pendingSignupName=playerName;const credential=await cloud.auth.createUserWithEmailAndPassword(email,password);await credential.user.updateProfile({displayName:playerName});await bootstrapUser(credential.user);}else{const credential=await cloud.auth.signInWithEmailAndPassword(email,password);await bootstrapUser(credential.user);}setStatus('☁️ Conta conectada. Seu progresso está salvo na nuvem.');}
+  catch(e){pendingSignupName=null;if(cloud.auth.currentUser)await cloud.auth.signOut().catch(()=>{});const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre em vez de criar outra.','auth/invalid-email':'O endereço de e-mail não é válido.','auth/operation-not-allowed':'O provedor E-mail/senha não está habilitado no Firebase Authentication.','auth/user-not-found':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/weak-password':'A senha é muito fraca. Use pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/user-disabled':'Esta conta foi desativada.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.','auth/network-request-failed':'Falha de conexão. Verifique sua internet.','permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.','firestore/permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.'};setStatus(messages[e.code]||e.message||'Não foi possível autenticar sua conta.');if(submit){submit.disabled=false;submit.innerHTML=mode==='signup'?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}}
  });
  window.STRADALE_AUTH={
   getUser:()=>window.PLAYER_USER,
