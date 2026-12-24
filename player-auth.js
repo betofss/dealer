@@ -2,7 +2,7 @@
 (() => {
  const cloud=window.dealerFirebase,gate=document.getElementById('authGate'),app=document.getElementById('gameApp');
  const flow=document.getElementById('introFlow'),authScreen=document.getElementById('authScreen'),loadingScreen=document.getElementById('authLoading'),statusNode=document.getElementById('playerAuthStatus');
- const SAVE_KEY='garagem44-v1';let saveTimer=null,pendingState=null,saveQueue=Promise.resolve(),loading=false,activeUid=null,cloudRevision=0,cloudConflict=false,unsubscribePlayer=null,introIndex=0,authMode='signup';
+ const SAVE_KEY='garagem44-v1';let saveTimer=null,pendingState=null,saveQueue=Promise.resolve(),loading=false,activeUid=null,cloudRevision=0,cloudConflict=false,unsubscribePlayer=null,introIndex=0,authMode='signup',pendingSignupName=null;
  window.PLAYER_USER=null;window.HAS_GUEST_BACKUP=false;window.PLAYER_CLOUD_STATUS='offline';
  const localKey=uid=>SAVE_KEY+':'+uid,cloneState=state=>JSON.parse(JSON.stringify(state||{}));
  const setStatus=message=>{if(statusNode)statusNode.textContent=message;window.PLAYER_CLOUD_STATUS=message;};
@@ -73,7 +73,7 @@
   const task=(async()=>{
    loading=true;activeUid=user.uid;window.PLAYER_USER=user;showLoading('Preparando sua concessionária…');setStatus('☁️ Preparando seu perfil…');
    try{
-    await withTimeout(ensurePlayerProfile(user),12000,'criar ou carregar o perfil');
+    await withTimeout(ensurePlayerProfile(user,pendingSignupName||undefined),12000,'criar ou carregar o perfil');pendingSignupName=null;
     if(activeUid!==user.uid)return false;
     setStatus('☁️ Carregando seu progresso…');
     const ref=cloud.db.collection('players').doc(user.uid);
@@ -127,8 +127,8 @@
   if(mode==='signup'&&password!==confirmPassword)return setStatus('As senhas não coincidem.');
   if(mode==='signup'&&password.length<6)return setStatus('A senha precisa ter pelo menos 6 caracteres.');
   const submit=document.getElementById('authSubmit');if(submit){submit.disabled=true;submit.textContent=mode==='signup'?'Criando sua conta…':'Entrando…';}setStatus('Conectando ao Firebase Authentication…');
-  try{if(mode==='signup'){const credential=await cloud.auth.createUserWithEmailAndPassword(email,password);await credential.user.updateProfile({displayName:playerName});await bootstrapUser(credential.user);}else{const credential=await cloud.auth.signInWithEmailAndPassword(email,password);await bootstrapUser(credential.user);}setStatus('☁️ Conta conectada. Seu progresso está salvo na nuvem.');}
-  catch(e){const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre em vez de criar outra.','auth/invalid-email':'O endereço de e-mail não é válido.','auth/weak-password':'A senha é muito fraca. Use pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/user-disabled':'Esta conta foi desativada.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.','auth/network-request-failed':'Falha de conexão. Verifique sua internet.','permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.','firestore/permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.'};setStatus(messages[e.code]||e.message||'Não foi possível autenticar sua conta.');if(submit){submit.disabled=false;submit.innerHTML=mode==='signup'?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}}
+  try{if(mode==='signup'){pendingSignupName=playerName;const credential=await cloud.auth.createUserWithEmailAndPassword(email,password);await credential.user.updateProfile({displayName:playerName});await bootstrapUser(credential.user);}else{const credential=await cloud.auth.signInWithEmailAndPassword(email,password);await bootstrapUser(credential.user);}setStatus('☁️ Conta conectada. Seu progresso está salvo na nuvem.');}
+  catch(e){pendingSignupName=null;const messages={'auth/email-already-in-use':'Este e-mail já possui uma conta. Entre em vez de criar outra.','auth/invalid-email':'O endereço de e-mail não é válido.','auth/weak-password':'A senha é muito fraca. Use pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/user-disabled':'Esta conta foi desativada.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.','auth/network-request-failed':'Falha de conexão. Verifique sua internet.','permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.','firestore/permission-denied':'O Firebase bloqueou o acesso ao Firestore. Publique as regras atualizadas do arquivo firestore.rules no projeto dealer-game-dc61a e tente novamente.'};setStatus(messages[e.code]||e.message||'Não foi possível autenticar sua conta.');if(submit){submit.disabled=false;submit.innerHTML=mode==='signup'?'Criar minha conta <span>→</span>':'Entrar na STRADALE <span>→</span>';}}
  });
  showIntro();
 })();
