@@ -99,7 +99,7 @@ function sell(uid, value, risk, special, boosted) {
 /* ---------- Componentes ---------- */
 function photo(c) {
   const raw = c.imageUrl || c.image || c.file || '';
-  const direct = /^https?:\\/\\//i.test(raw);
+  const direct = /^https?:\/\//i.test(raw);
   const src = direct ? raw : 'https://en.wikipedia.org/wiki/Special:FilePath/' + encodeURIComponent(raw) + '?width=700';
   const credit = direct ? raw : 'https://en.wikipedia.org/wiki/File:' + encodeURIComponent(raw);
   return `<div class="photo">🚗<img loading="lazy" referrerpolicy="no-referrer" draggable="false" src="${esc(src)}" alt="${esc(name(c))}" onerror="this.style.display='none'"><a href="${esc(credit)}" target="_blank" rel="noopener">Foto e licença</a></div>`;
@@ -309,7 +309,9 @@ function rollover() {
 
 /* ---------- Ações dos botões ---------- */
 const act = {
-  go(v) { page = v; render(); scrollTo(0,0); }, close: closeModal, club: clubModal, track: trackModal,
+  go(v) { page = v; render(); scrollTo(0,0); },
+  category(v) { filter.category = v; render(); },
+  close: closeModal, club: clubModal, track: trackModal,
   dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
   undo() { if (!S.last || (!S.club && !S.undo)) return; if (!S.club) S.undo--; S.client = S.last; S.last = null; render(); },
   fav(id) { S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav,id]; render(); },
