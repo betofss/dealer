@@ -46,6 +46,7 @@
     const snapshot = cloneState(state);
     const playerRef = cloud.db.collection('players').doc(uid);
     const user = window.PLAYER_USER;
+    let nextRevision = cloudRevision;
     await cloud.db.runTransaction(async tx => {
       const current = await tx.get(playerRef);
       const remoteRevision = current.exists ? Number(current.data().revision || 0) : 0;
@@ -53,16 +54,17 @@
         cloudConflict = true;
         throw new Error('CONFLICT: existe um progresso mais recente salvo em outro dispositivo. Recarregue a página antes de continuar para evitar sobrescrever dados.');
       }
-      cloudRevision = remoteRevision + 1;
+      nextRevision = remoteRevision + 1;
       tx.set(playerRef, {
         uid,
         email: user && user.email || null,
         state: snapshot,
         schemaVersion: 3,
-        revision: cloudRevision,
+        revision: nextRevision,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
     });
+    cloudRevision = nextRevision;
 
     // Mantém o ranking derivado do mesmo snapshot salvo, sem atrasar o save principal.
     let playerProfile = {};
