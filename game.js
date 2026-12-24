@@ -91,6 +91,7 @@ function sell(uid, value, risk, special, boosted) {
     if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
   }
   const gain = received - item.cost;
+  if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   S.cash += received; S.profit += gain; S.sold++; S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
@@ -328,8 +329,25 @@ function standings(id, final = false) {
   const part = final ? 1 : id === 'day' ? day : ((now.getDay() + 6) % 7 + day) / 7;
   return [...COMPS[id].bots.map(b => [b[0], Math.floor(b[1] * part)]), ['Você',S.comp[id].n]].sort((a,b) => b[1] - a[1]);
 }
+function tickVip(){
+ const now=Date.now(),cycle=15*60000;if(now-S.vipLastClaim<cycle)return false;const elapsed=Math.min(4,Math.floor((now-S.vipLastClaim)/cycle)),level=vipLevel();
+ for(let n=0;n<elapsed;n++){const count=1+Math.floor(level/3);for(let i=0;i<count;i++){const idx=S.vipPartCursor%VIP_PARTS.length;S.parts[idx]=(S.parts[idx]||0)+1;S.vipPartCursor++;}S.cash+=5000*level;S.pist+=100*level;S.frags+=Math.max(1,Math.floor(level/4));}
+ S.vipLastClaim+=elapsed*cycle;toast('👑 VIP nível '+level+': recompensa recebida!');return true;
+}
+function tickEvents(){
+ const now=Date.now();let changed=false;
+ if(S.ferrariEvent&&now>=S.ferrariEvent.endsAt){
+  const won=(S.ferrariEvent.playerSales||0)>=(S.ferrariEvent.botSales||2);
+  if(won){const ids=CARS.filter(c=>c.tag==='auction').map(c=>c.id);ids.forEach(id=>{if(!S.collection.includes(id))S.collection.push(id);if(!S.stock.some(x=>x.id===id&&x.auctionOnly))addCar(id,0,{auctionOnly:true});});toast('🏆 Vitória no Desafio Ferrari! 10 modelos exclusivos chegaram à sua coleção.');}
+  else toast('🏁 Desafio Ferrari encerrado. Tente novamente no próximo evento.');
+  S.ferrariEvent=null;S.nextEventAt=now+rand(12,22)*60000;changed=true;
+ }
+ if(!S.ferrariEvent&&now>=S.nextEventAt){S.ferrariEvent={name:'Desafio Ferrari',startedAt:now,endsAt:now+8*60000,playerSales:0,botSales:int(1,3)};toast('🏎️ Evento aleatório: Desafio Ferrari! Venda Ferraris antes do encerramento.');changed=true;}
+ return changed;
+}
 function rollover() {
   let changed = false;
+  if(tickVip())changed=true;if(tickEvents())changed=true;
   const today=dateKey();
   if(S.lastBillDay!==today){
     const managers=(S.staff||[]).filter(x=>x.role==='Gerente').length, bills=Math.round(1524*(1-Math.min(.2,managers*.05))), payroll=(S.staff||[]).reduce((n,x)=>n+(Number(x.wage)||0),0), total=bills+payroll;
@@ -383,7 +401,7 @@ const act = {
   auctionSell(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x||!x.auctionOnly)return;const c=byId(x.id),roll=Math.random(),mult=roll<.55?rand(1.1,1.8):roll<.88?rand(1.8,4):roll<.98?rand(4,8):rand(8,15),amount=round(price(c)*mult);S.stock=S.stock.filter(i=>i.uid!==x.uid);S.cash+=amount;S.profit+=amount-(x.cost||0);S.sold++;S.auctionHistory.unshift({model:name(c),amount,day:dateKey(),multiplier:mult});S.auctionHistory=S.auctionHistory.slice(0,30);toast('Leilão encerrado em '+money(amount)+' ('+Math.round(mult*100)+'% da referência).');render();},
   theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
   newchat() {
-    if (!S.stock.length) return toast('Compre um carro primeiro.');
+    if (!S.stock.some(x=>!x.auctionOnly)) return toast('Tenha um veículo negociável no estoque primeiro.');
     if (S.chats.length >= (S.club ? 25 : 3)) return toast('Sua lista de conversas está cheia.');
     const eligible=S.stock.filter(x=>!x.auctionOnly),x=pick(eligible.length?eligible:S.stock),c=byId(x.id),profile=int(0,2),max=round(itemValue(x,c)*rand(1.08,1.28)),offer=round(itemValue(x,c)*rand(.96,1.06));
     const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:4, asked:false, used:[], messages:[[0,`Oi! O ${name(c)} ainda está disponível? Pensei em ${money(offer)}.`]] };
@@ -468,9 +486,9 @@ if (!S.client) S.client = makeClient();
 rollover(); render();
 setInterval(() => { if (rollover()) { save(); if (!$('#modal').innerHTML && page !== 'chat') render(); } }, 30000);
 setInterval(() => {
-  if (!S.club || !S.seller || !S.stock.length || $('#modal').innerHTML || page === 'chat') return;
-  const x = pick(S.stock);
-  if (sell(x.uid, round(price(byId(x.id)) * rand(1.01,1.06)),0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); }
+  if (!S.club || !S.seller || !S.stock.some(x=>!x.auctionOnly) || $('#modal').innerHTML || page === 'chat') return;
+  const x = pick(S.stock.filter(x=>!x.auctionOnly));
+  if (sell(x.uid, round(itemValue(x,byId(x.id)) * rand(1.01,1.06)),0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); }
 }, 45000);
 
 // Exposto para a camada de sincronização global.
