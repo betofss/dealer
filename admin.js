@@ -26,7 +26,7 @@
   async function load(user){
     if(user.uid!=="x30qwCumZybB9E2C2TMyocohrOA2"){await cloud.auth.signOut();$("#loginMsg").textContent="Esta conta não possui permissão administrativa.";return;}
     $("#login").hidden=true;$("#app").hidden=false;$("#who").textContent=user.email||user.uid;$("#gmTargetUid").value=user.uid;
-    try{const snap=await ref.get();if(snap.exists)state={...state,...snap.data()};render();
+    try{const snap=await ref.get();if(snap.exists)state={...state,...snap.data()};render();await loadPlayer(user.uid);
       ref.onSnapshot(s=>{if(s.exists){state={...state,...s.data()};render();}},e=>status("Erro Firestore: "+e.message));
     }catch(e){status("Acesso negado ou erro Firestore: "+e.message);}
   }
