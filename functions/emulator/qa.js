@@ -38,7 +38,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const auctionAfterBid=(await db.collection('soloAuctions').doc('active').get()).data();
  await db.collection('soloAuctions').doc('active').update({lots:auctionAfterBid.lots.map(x=>x.id===lot.id?{...x,endsAt:Date.now()-1}:x)});
  await invoke('settleSoloAuctionLot',player.idToken,{lotId:lot.id});
- state=(await db.collection('players').doc(uid).get()).data().state;
+ let state=(await db.collection('players').doc(uid).get()).data().state;
  assert.ok(state.stock.some(x=>x.auctionPurchase));
  assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+lot.id).get()).data().status,'settled');
  const secondLot=auction.lots[1],secondBid=Math.ceil(secondLot.currentBid*1.05),cashBeforeSecond=(await db.collection('players').doc(uid).get()).data().state.cash;
@@ -85,7 +85,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('upgradeDealership',player.idToken,{kind:'branch'});
  await invoke('buyCollectible',player.idToken,{kind:'property',itemId:'apartment-01',currency:'cash'});
  await invoke('buyShopItem',player.idToken,{item:'boost',currency:'pist',price:20,quantity:1});
- let state=(await db.collection('players').doc(uid).get()).data().state;
+ state=(await db.collection('players').doc(uid).get()).data().state;
  const profile=(await db.collection('playerProfiles').doc(uid).get()).data();
  assert.equal(state.business.branches.length,1);
  assert.equal(state.collectibles[0].id,'apartment-01');
