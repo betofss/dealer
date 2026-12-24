@@ -28,6 +28,9 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('completeNpcFactionMission',player.idToken,{factionId:'liga-premium'});
  assert.equal((await db.collection('npcFactionMembers').doc(uid).get()).data().status,'active');
  assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).data().research,1);
+ const factionState=(await db.collection('players').doc(uid).get()).data().state;
+ assert.ok(factionState.factionBadges.includes('crest-liga-premium'));
+ assert.equal(factionState.factionTokens,1);
  await invoke('refreshNpcAuctions',player.idToken,{});
  let auction=(await db.collection('soloAuctions').doc('active').get()).data();
  assert.ok(auction.lots.length>0);
