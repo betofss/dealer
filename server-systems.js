@@ -16,7 +16,9 @@
  async function open(){if(!user()){document.querySelector('[data-a="account"]')?.click();return;}tab='home';await render();}
  async function render(){
   nav();const main=$('#main');if(!main||!user())return;
-  const uid=user().uid,state=window.S||{};\n  if(tab==='factions'&&(await db.collection('npcFactions').limit(1).get()).empty)await call('refreshSoloFactions',{});\n  if(tab==='auctions'&&(await db.collection('soloAuctions').doc('active').get()).exists===false){await call('refreshNpcMarket',{});await call('refreshNpcAuctions',{});}
+  const uid=user().uid,state=window.S||{};
+  if(tab==='factions'&&(await db.collection('npcFactions').limit(1).get()).empty)await call('refreshSoloFactions',{});
+  if(tab==='auctions'&&(await db.collection('soloAuctions').doc('active').get()).exists===false){await call('refreshNpcMarket',{});await call('refreshNpcAuctions',{});}
   const [loan,npcInitial,season,gameInitial,profile]=await Promise.all([
    db.collection('bankLoans').doc(uid).get(),
    db.collection('npcListings').doc('current').get(),
