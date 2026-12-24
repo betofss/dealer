@@ -126,6 +126,27 @@ const GLOBAL_SALES_CLASSICS = new Set(['fusca']);
 window.STRADALE_GLOBAL_SALES_CLASSICS = [...GLOBAL_SALES_CLASSICS];
 CARS.splice(0,CARS.length,...CARS.filter(c=>Number(c.year)>=2000||GLOBAL_SALES_CLASSICS.has(c.id)));
 
+// Expansão STRADALE: modelos contemporâneos e de grande presença comercial.
+const expansionCars = [
+  car('hilux-srv-2022','Toyota','Hilux SRV',2022,204,'Picape',285000,'Toyota_Hilux_2022.jpg'),
+  car('hb20-platinum-2022','Hyundai','HB20 Platinum',2022,120,'Hatch',98000,'Hyundai_HB20_2022.jpg'),
+  car('tracker-premier-2023','Chevrolet','Tracker Premier',2023,133,'SUV',155000,'Chevrolet_Tracker_2023.jpg'),
+  car('compass-limited-2023','Jeep','Compass Limited',2023,185,'SUV',215000,'Jeep_Compass_2023.jpg'),
+  car('corolla-cross-hybrid-2023','Toyota','Corolla Cross Hybrid',2023,122,'SUV',205000,'Toyota_Corolla_Cross_2023.jpg'),
+  car('tcross-highline-2023','Volkswagen','T-Cross Highline',2023,150,'SUV',165000,'Volkswagen_T-Cross_2023.jpg'),
+  car('strada-volcano-2023','Fiat','Strada Volcano',2023,130,'Picape',135000,'Fiat_Strada_2023.jpg'),
+  car('ranger-limited-2023','Ford','Ranger Limited',2023,250,'Picape',315000,'Ford_Ranger_2023.jpg'),
+  car('rs6-performance-2022','Audi','RS 6 Avant',2022,630,'Perua',1150000,'Audi_RS6_Avant_2022.jpg'),
+  car('m5-competition-2022','BMW','M5 Competition',2022,625,'Sedã',980000,'BMW_M5_Competition_2022.jpg'),
+  car('amg-gt-63-2022','Mercedes-AMG','GT 63 S',2022,639,'Cupê',1250000,'Mercedes-AMG_GT_63_S.jpg'),
+  car('lexus-rx-500h-2023','Lexus','RX 500h',2023,371,'SUV',620000,'Lexus_RX_2023.jpg')
+];
+expansionCars.forEach(c => {
+  c.category = c.price >= 500000 ? 'Luxo' : (c.body === 'Picape' ? 'Picapes' : 'Populares');
+  c.unlockAt = c.price >= 1000000 ? 8000000 : c.price >= 500000 ? 2000000 : 0;
+});
+CARS.push(...expansionCars);
+
 const NAMES = ['Lorena Rodrigues','Sophia Freitas','Rafael Nunes','Camila Prado','Diego Martins','Helena Costa',
   'Bruno Tavares','Marina Lopes','Caio Ribeiro','Patrícia Moura','André Farias','Bianca Teles','Otávio Reis','Juliana Melo'];
 
