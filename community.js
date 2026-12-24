@@ -49,9 +49,12 @@
   const rankingPanel = () => '<section class="card"><h2>Rankings do servidor</h2><p>Patrimônio e desempenho sincronizados das contas conectadas.</p><div id="globalRanks">Carregando rankings…</div></section>';
   async function ranks() {
     try {
-      const snap=await db.collection('leaderboard').orderBy('worth','desc').limit(20).get();
-      const rows=snap.docs.map(d=>d.data());
-      const el=$('#globalRanks');if(el)el.innerHTML='<ol>'+rows.map(r=>'<li><b>'+esc(r.dealerName||r.name||'Concessionária')+'</b> — '+money(r.worth)+' · '+(r.sales||0)+' vendas</li>').join('')+'</ol>';
+      const snap=await db.collection('leaderboard').orderBy('elo','desc').limit(200).get();
+      const rows=snap.docs.map(d=>({uid:d.id,...d.data()}));
+      window.DEALER_LEADERBOARD=rows;
+      const metrics=[['worth','Patrimônio',true],['sales','Número de vendas',false],['salesValue','Faturamento acumulado',true],['bestSale','Maior valor de venda',true],['bestProfit','Maior lucro em uma venda',true],['stockCount','Veículos em estoque',false]];
+      const el=$('#globalRanks');
+      if(el)el.innerHTML=metrics.map(([key,label,currency])=>'<section class="panel-lite"><h3>'+label+'</h3><ol>'+[...rows].sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)).slice(0,10).map(r=>'<li><b>'+esc(r.dealerName||r.name||'Concessionária')+'</b> — '+(currency?money(r[key]):(Number(r[key])||0).toLocaleString('pt-BR'))+(key==='worth'?' · '+esc(r.division||'Bronze · Bairro'):'')+'</li>').join('')+'</ol></section>').join('');
     } catch(e) { const el=$('#globalRanks');if(el)el.textContent='Ranking indisponível: '+e.message; }
   }
   function renderPage() {
