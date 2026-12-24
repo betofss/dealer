@@ -78,8 +78,8 @@ function makeClient() {
   const pool=eligible.length?eligible:fallback;let target;
   if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&!isCarPass(c)&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
   if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
-  const p=price(target),risk=pick([0,0,0,0,5,8,12]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
-  const mood=pick([[1.01,'Justo'],[1.06,'Na média'],[1.1,'Acima do mercado'],[1.14,'Colecionador']]);
+  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
+  const mood=pick([[1.03,'Justo'],[1.08,'Na média'],[1.13,'Acima do mercado'],[1.19,'Colecionador'],[1.24,'Investidor']]);
   return {name:pick(NAMES),special,risk,target:target.id,tier,mood:mood[0]+(special?0.04:0),label:mood[1],cv:Math.floor(target.cv*.78/10)*10,year:target.year-int(0,3),min:Math.floor(p*.62/5000)*5000,max:Math.ceil(p*1.42/5000)*5000,body:Math.random()<.22?target.body:'',bonus:int(6,14),patience:int(3,4)};
 }
 const fits = (q, c) => !isCarPass(c)&&c.tag!=='auction'&&c.cv>=q.cv&&c.year>=q.year&&price(c)>=q.min&&price(c)<=q.max&&(!q.body||q.body===c.body);
@@ -320,11 +320,11 @@ function parseMoney(text) {
 function chatText(text) {
   const h = S.chats.find(x => x.id === chatId); if (!h || !text.trim()) return;
   reply(h, text.trim(), 1); const n = parseMoney(text);
-  if (!n) reply(h, 'Entendi. Mas qual valor você consegue fazer?');
+  if (!n) {const t=text.toLowerCase();if(/hist[oó]rico|laudo|revis|proced[eê]ncia/.test(t))reply(h,'Isso é importante para mim. Tem os comprovantes e o laudo para conferir?');else if(/garantia|document|ipva/.test(t))reply(h,'Perfeito. Se estiver tudo regular, fico mais confortável para fechar.');else if(/obrigad|ol[aá]|bom dia|boa tarde/.test(t))reply(h,'Obrigado pela atenção! Qual seria sua melhor condição?');else reply(h,'Entendi seu ponto. Qual sua melhor condição e o que está incluso?');}
   else if (n <= h.max) { toast(`${h.name}: “Fechado!”`); return chatSale(h, n); }
   else {
     h.offer = Math.max(h.offer, round(h.offer + (h.max - h.offer) * rand(.35,.7)));
-    impatient(h, n > h.max * 1.2 ? `Aí ficou longe. Consigo chegar a ${money(h.offer)}.` : `Está quase! Que tal ${money(h.offer)}?`);
+    impatient(h, n > h.max * 1.2 ? `Esse valor ficou acima do que reservei. Meu limite é ${money(h.max)}. Podemos chegar a um meio-termo?` : pick([`Estamos perto. Consigo chegar a ${money(h.offer)}.`,`Se a documentação estiver em dia, consigo ${money(h.offer)}.`,`Tenho aprovação para ${money(h.offer)} e posso fechar agora.`]));
   }
   render();
 }
@@ -446,14 +446,14 @@ const act = {
     if (!S.stock.some(x=>!x.auctionOnly)) return toast('Tenha um veículo negociável no estoque primeiro.');
     if (S.chats.length >= (S.club ? 25 : 3)) return toast('Sua lista de conversas está cheia.');
     const eligible=S.stock.filter(x=>!x.auctionOnly);if(!eligible.length)return toast('Veículos de coleção só podem ser negociados em leilão.');const x=pick(eligible),c=byId(x.id),profile=int(0,2),max=round(itemValue(x,c)*rand(1.08,1.28)),offer=round(itemValue(x,c)*rand(.96,1.06));
-    const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:4, asked:false, used:[], messages:[[0,`Oi! O ${name(c)} ainda está disponível? Pensei em ${money(offer)}.`]] };
+    const openings=[`Olá! Vi o anúncio do ${name(c)}. Ainda está disponível?`,`Boa tarde! Estou procurando um ${name(c)}. Tem histórico de manutenção e laudo?`,`Oi! Acompanho esse modelo há algum tempo. Consideraria ${money(offer)} à vista?`,`Sou colecionador e gostei desse ${name(c)}. Podemos conversar sobre procedência?`];const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:5, asked:false, used:[], messages:[[0,pick(openings)]] };
     S.chats.push(h); chatId = h.id; render();
   },
   openchat(v) { chatId = +v; render(); },
-  ask() { const h = S.chats.find(x => x.id === chatId); h.asked = true; reply(h,'O que é mais importante para você?',1); reply(h,PROFILES[h.profile].hint); render(); },
+  ask() { const h = S.chats.find(x => x.id === chatId); h.asked = true; reply(h,'Antes de avançarmos, me conta o que é decisivo para você nessa compra.',1); reply(h,PROFILES[h.profile].hint); render(); },
   argue(id) {
     const h = S.chats.find(x => x.id === chatId); h.used.push(id); reply(h,ARGUMENTS[id][1],1);
-    if (PROFILES[h.profile].likes === id) { h.max = round(h.max * 1.05); h.offer = round(h.offer * 1.04); reply(h,`Era isso que eu queria ouvir. Posso subir para ${money(h.offer)}.`); }
+    if (PROFILES[h.profile].likes === id) { h.max = round(h.max * 1.05); h.offer = round(h.offer * 1.04); reply(h,pick([`É exatamente esse cuidado que procuro. Consigo melhorar para ${money(h.offer)}.`,`Gostei da transparência. Se fecharmos hoje, chego a ${money(h.offer)}.`,`Isso me deixa mais seguro. Minha proposta agora é ${money(h.offer)}.`])); }
     else impatient(h,'Certo, mas isso não pesa muito na minha decisão.');
     render();
   },
