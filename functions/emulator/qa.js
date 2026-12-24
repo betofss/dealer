@@ -14,14 +14,17 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(D.eventPool().length,10);
  assert.ok(D.eventPool().every(e=>!['alliance','auction'].includes(e.kind)));
  const player=await newUser(),uid=player.localId;
- await db.collection('players').doc(uid).set({uid,revision:0,state:{cash:4000000,pist:200,frags:10,stock:[{uid:1,id:'golf',cost:80000,condition:0}],nextId:2,sold:10,soldValue:0,profit:0,best:0,creditScore:600}});
+ await db.collection('players').doc(uid).set({uid,revision:0,state:{cash:20000000,pist:200,frags:10,stock:[{uid:1,id:'golf',cost:80000,condition:0}],nextId:2,sold:10,soldValue:0,profit:0,best:0,creditScore:600}});
  await db.collection('playerProfiles').doc(uid).set({uid,playerName:'Solo QA',dealerName:'Minha Garagem'});
  await invoke('refreshNpcMarket',player.idToken,{});
+ assert.equal((await db.collection('npcListings').doc(uid).get()).data().offers.length,8);
+ assert.equal((await db.collection('npcDealers').where('uid','==',uid).get()).size,8);
  await invoke('refreshSoloEvents',player.idToken,{});
  await invoke('refreshSoloFactions',player.idToken,{});
  assert.equal((await db.collection('npcListings').doc('current').get()).exists,false);
  assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).exists,false);
  assert.equal((await db.collection('soloAuctions').doc('active').get()).exists,false);
+ assert.equal((await db.collection('npcFactions').where('uid','==',uid).get()).size,3);
  const faction=(await db.collection('npcFactions').doc(uid+'_liga-premium').get()).data();
  assert.equal(faction.name,'Liga Premium');
  await invoke('joinNpcFaction',player.idToken,{factionId:'liga-premium'});
