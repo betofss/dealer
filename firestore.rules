@@ -8,7 +8,7 @@ service cloud.firestore {
       allow read: if docId == "game";
       allow create, update, delete: if isAdmin();
     }
-    match /players/{userId} {
+    match /leaderboard/{userId} { allow read: if signedIn(); allow create, update: if signedIn() && request.auth.uid == userId; allow delete: if false; }\n    match /players/{userId} {
       allow read, create, update: if (signedIn() && request.auth.uid == userId) || isAdmin();
       allow delete: if false;
     }

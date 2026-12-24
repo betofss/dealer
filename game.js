@@ -45,12 +45,18 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catc
 
 /* ---------- Economia ---------- */
 const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
+const PLAYER_LEVELS=[0,50000,150000,350000,700000,1200000,2000000,3500000,6000000,10000000,18000000,30000000,50000000,80000000,120000000,180000000,260000000,360000000,500000000,700000000,950000000,1300000000,1800000000,2500000000,3500000000,5000000000,7000000000,10000000000,15000000000,22000000000,32000000000];
+const playerLevel=()=>Math.max(1,Math.min(30,PLAYER_LEVELS.filter(x=>Math.max(0,S.profit)+Math.max(0,S.sold)*2500>=x).length));
+const levelName=l=>l>=26?'Magnata':l>=21?'Lenda':l>=16?'Ícone':l>=11?'Empresário':l>=6?'Revendedor':'Novato';
+const nextPlayerLevel=()=>Math.min(30,playerLevel()+1);
+const eloTier=r=>r>=2400?'Lendário':r>=2100?'Diamante':r>=1800?'Platina':r>=1500?'Ouro':r>=1200?'Prata':'Bronze';
+const fragmentCost=c=>Math.max(6,Math.min(120,Math.ceil(c.price/2500000)));
 const VIP_THRESHOLDS=[0,100000,500000,2000000,8000000,20000000,50000000,100000000,200000000,400000000];
 const VIP_PARTS=window.STRADALE_VIP_PARTS||[];
 const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).length));
 const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
 const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
-const isUnlocked=c=>!c.unlockAt||worth()>=c.unlockAt;
+const isUnlocked=c=>(!c.unlockAt||worth()>=c.unlockAt)&&playerLevel()>=Math.max(Number(c.requiredLevel)||1,Math.min(30,Math.max(1,Math.ceil(Math.log10(Math.max(1,c.price/45000))*4))));
 const VIP_LEVEL_REWARDS=[null,{cash:25000,pist:50,parts:1},{cash:50000,pist:100,frags:1,parts:1},{cash:100000,pist:150,parts:2},{cash:250000,pist:250,parts:2},{cash:500000,pist:500,frags:2,parts:3},{cash:1000000,pist:750,parts:3},{cash:2000000,pist:1000,frags:3,parts:4},{cash:5000000,pist:1500,parts:4},{cash:10000000,pist:2500,frags:5,parts:5},{cash:25000000,pist:5000,frags:10,parts:8}];
 function grantVipLevelRewards(){
  if(!S.vipActive)return false;
@@ -73,8 +79,8 @@ function makeClient() {
   const pool=eligible.length?eligible:fallback;let target;
   if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&!isCarPass(c)&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
   if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
-  const p=price(target),risk=pick([0,0,0,0,5,8,12]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
-  const mood=pick([[1.01,'Justo'],[1.06,'Na média'],[1.1,'Acima do mercado'],[1.14,'Colecionador']]);
+  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
+  const mood=pick([[1.03,'Justo'],[1.08,'Na média'],[1.13,'Acima do mercado'],[1.19,'Colecionador'],[1.24,'Investidor']]);
   return {name:pick(NAMES),special,risk,target:target.id,tier,mood:mood[0]+(special?0.04:0),label:mood[1],cv:Math.floor(target.cv*.78/10)*10,year:target.year-int(0,3),min:Math.floor(p*.62/5000)*5000,max:Math.ceil(p*1.42/5000)*5000,body:Math.random()<.22?target.body:'',bonus:int(6,14),patience:int(3,4)};
 }
 const fits = (q, c) => !isCarPass(c)&&c.tag!=='auction'&&c.cv>=q.cv&&c.year>=q.year&&price(c)>=q.min&&price(c)<=q.max&&(!q.body||q.body===c.body);
@@ -104,7 +110,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c.brand);
-  S.cash += received; S.profit += gain; S.sold++; S.best = Math.max(S.best, gain);
+  S.cash += received; S.profit += gain; S.sold++; S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
   if (defaulted) S.defaults++;
@@ -140,7 +146,7 @@ function shell() {
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${btn('account','🔐 Entrar / Conta')}<a class="nav" href="./admin.html">🛠️ Painel ADM / GM</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
-  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
+  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) + stat('NÍVEL',playerLevel()+' · '+levelName(playerLevel())) + stat('NÍVEL',playerLevel()) +
     btn('track','🏆 Prêmios') + btn('account',window.PLAYER_USER?'👤 '+(window.PLAYER_USER.email||'Conta'):'🔐 Entrar','','') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
 }
 
@@ -171,7 +177,7 @@ const views = {
   carpass() { return '<div class="market-tabs"><button data-a="go" data-v="mercado">🚗 Mercado</button><button data-a="go" data-v="garagem">🏠 Estoque</button><button class="active">👑 CarPass</button></div>'+carpassPanel(); },
   editor(){if(!window.PLAYER_USER||window.PLAYER_USER.uid!=='x30qwCumZybB9E2C2TMyocohrOA2')return '<section class="card"><h1>Editor visual</h1><p>Esta área é exclusiva da conta administrativa.</p>'+btn('account','Entrar na conta','','primary')+'<a href="./admin.html">Abrir painel administrativo</a></section>';const site=window.DEALER_SITE||{};return '<section class="pass-hero"><small>STRADALE / SITE BUILDER</small><h1>Editor imersivo</h1><p>Personalize a vitrine e publique sem sair do jogo. A prévia acompanha suas alterações.</p></section><div class="grid"><section class="card"><h2>Conteúdo da vitrine</h2><form id="inGameSiteForm" class="site-edit-form"><label>Nome da marca<input name="brandName" value="'+esc(site.brandName||'STRADALE')+'"></label><label>Título principal<input name="bannerTitle" value="'+esc(site.bannerTitle||'Seu próximo ícone começa aqui.')+'"></label><label>Descrição<textarea name="bannerText">'+esc(site.bannerText||'Encontre veículos extraordinários.')+'</textarea></label><label>Aviso<input name="announcement" value="'+esc(site.announcement||'')+'"></label><label>Cor de destaque<input name="accent" type="color" value="'+esc(site.accent||'#dce63e')+'"></label><label>Imagem do banner<input name="bannerImage" type="url" value="'+esc(site.bannerImage||'')+'" placeholder="https://..."></label><button class="primary" type="submit">Publicar no site</button></form></section><section class="card"><small>PRÉVIA AO VIVO</small><div id="inGameSitePreview" class="site-live-preview"><h1>'+esc(site.bannerTitle||'Seu próximo ícone começa aqui.')+'</h1><p>'+esc(site.bannerText||'Encontre veículos extraordinários.')+'</p></div><p class="muted">A publicação é global e atualiza a vitrine de todos os jogadores.</p></section></div>';},
   estetica(){return '<h1>Estética automotiva</h1><p>Personalize pintura, envelopamento e acabamento para valorizar seus veículos.</p><div class="grid">'+S.stock.map(x=>{const c=byId(x.id);return '<article class="card">'+photo(c)+'<h3>'+esc(name(c))+'</h3><p>Condição +'+(x.condition||0)+'% · '+esc(x.paint||'Original')+'</p>'+btn('detail','Personalizar',x.uid,'primary wide')+'</article>';}).join('')+'</div>'+(S.stock.length?'':'<p>Compre um veículo para acessar a estética.</p>');},
-  leilao(){const items=S.stock.filter(x=>x.auctionOnly);return '<h1>Casa de leilões</h1><p>Veículos de coleção só podem ser negociados aqui. Lance inicial de 110% da referência; resultados podem chegar a 1.500%.</p><div class="grid">'+(items.map(x=>{const c=byId(x.id);return '<article class="card">'+photo(c)+'<div class="brand">'+esc(c.brand)+'</div><h3>'+esc(c.model)+'</h3><p>Referência '+money(price(c))+'<br>Lance inicial '+money(round(price(c)*1.1))+'</p>'+btn('auctionSell','Abrir leilão',x.uid,'primary wide')+'</article>';}).join('')||'<p>Nenhum veículo de leilão na coleção. Participe dos eventos Ferrari!</p>')+'</div><h2 style="margin-top:28px">Últimos resultados</h2>'+(S.auctionHistory||[]).slice(0,8).map(x=>'<div class="item"><b>'+esc(x.model)+'</b><span>'+money(x.amount)+' · '+esc(x.day)+'</span></div>').join('');},
+  leilao(){const items=S.stock.filter(x=>x.auctionOnly);return '<h1>Casa de leilões</h1><p>Veículos de coleção só podem ser negociados aqui. Lance inicial de 110% da referência; resultados podem chegar a 1.500%.</p><div class="grid">'+(items.map(x=>{const c=byId(x.id);return '<article class="card">'+photo(c)+'<div class="brand">'+esc(c.brand)+'</div><h3>'+esc(c.model)+'</h3><p>Referência '+money(price(c))+'<br>Lance inicial '+money(round(price(c)*1.1))+'</p>'+btn('auctionSell','Abrir leilão',x.uid,'primary wide')+'</article>';}).join('')||'<p>Nenhum veículo de leilão na coleção. Participe dos eventos Ferrari!</p>')+'</div><h2 style="margin-top:28px">Últimos resultados</h2>'+(S.auctionHistory||[]).slice(0,8).map(x=>'<div class="item"><b>'+esc(x.model)+'</b><span>'+money(x.amount)+' · '+esc(x.buyer||'Colecionador')+' · '+esc(x.day)+'</span></div>').join('');},
   vip(){
     const level=vipLevel(),next=VIP_THRESHOLDS[level]||VIP_THRESHOLDS[9],prev=VIP_THRESHOLDS[level-1]||0,progress=Math.min(100,Math.round((worth()-prev)/Math.max(1,next-prev)*100)),parts=Object.values(S.parts||{}).reduce((n,x)=>n+Number(x||0),0),cycle=15*60000,remaining=Math.max(0,Math.ceil((cycle-(Date.now()-S.vipLastClaim))/60000));
     const head='<section class="pass-hero vip-hero"><small>STRADALE / PROGRAMA DE MEMBROS</small><h1>'+(S.vipActive?'VIP Nível '+level:'Clube VIP STRADALE')+'</h1><p>'+(S.vipActive?'Seu nível acompanha o patrimônio da concessionária.':'Ative sua assinatura VIP simulada para desbloquear evolução, coleção de peças e recompensas periódicas.')+'</p><div class="pass-pills"><span>'+money(worth())+' patrimônio</span><span>'+parts+' peças</span><span>'+S.pist+' pistões</span></div></section>';
@@ -194,7 +200,7 @@ const views = {
   chat() {
     const h = S.chats.find(x => x.id === chatId) || S.chats[0];
     if (!h) return `<h1>Chat</h1><p>Tenha um carro no estoque para receber interessados.</p>${btn('newchat','Buscar interessado','','primary')}`;
-    chatId = h.id; const item = S.stock.find(x => x.uid === h.uid), c = byId(item.id);
+    chatId = h.id; const item = S.stock.find(x => x.uid === h.uid);if(!item)return '<h1>Chat</h1><p>Este veículo não está mais no estoque.</p>';const c = byId(item.id);
     return `<div class="row between"><h1>Chat</h1>${btn('newchat','+ Buscar interessado','','primary')}</div><div class="chat"><div>${S.chats.map(x => btn('openchat',`<span><b>${x.name}</b><br><small>${name(byId(S.stock.find(i => i.uid === x.uid).id))}</small></span>`,x.id,`pick ${x.id === h.id ? 'on' : ''}`)).join('')}</div>
       <section><div class="row between"><div><h3>${h.name}</h3><small>${name(c)} · custo ${money(item.cost)}</small></div><span class="badge ok">Paciência ${'●'.repeat(h.patience)}</span></div>
       <div class="messages" id="messages">${h.messages.map(m => `<div class="msg ${m[0] ? 'me' : ''}">${esc(m[1])}</div>`).join('')}</div>
@@ -224,8 +230,7 @@ const views = {
     return live+configured+`<h1>Eventos</h1><p>Participe dos desafios publicados pela administração e dos eventos automáticos.</p><div class="grid">${Object.entries(COMPS).map(([id,e]) => `<article class="card event"><h2>${e.title}</h2><p>${e.text}</p>${standings(id).map((x,i) => `<div class="line"><span>${i + 1}º ${x[0]}<br>${x[1]} vendas</span><b>${e.prizes[i] ? money(e.prizes[i]) : ''}</b></div>`).join('')}</article>`).join('')}</div>`;
   },
   ranking() {
-    const rows = [['Garagem Sul',9e6],['NinaMotors',3.2e6],['TurboLéo',1.4e6],['Dudu V8',650000],['Lia Garage',240000],['Você',worth()]].sort((a,b) => b[1] - a[1]);
-    return `<h1>Ranking</h1><p>Patrimônio, com adversários simulados.</p>${rows.map((r,i) => `<div class="item"><b>${i + 1}º ${r[0]}</b><span>${money(r[1])}</span></div>`).join('')}`;
+    const rows=[...(window.DEALER_LEADERBOARD||[])];const uid=window.PLAYER_USER?.uid||'guest-local';const me={uid,name:window.PLAYER_USER?.displayName||window.PLAYER_USER?.email?.split('@')[0]||'Você',elo:Number(S.elo||1000),level:playerLevel(),worth:worth(),tier:eloTier(Number(S.elo||1000))};if(!rows.some(x=>x.uid===uid))rows.push(me);rows.sort((a,b)=>(b.elo||0)-(a.elo||0));return `<h1>Ranking competitivo</h1><section class="pass-hero"><small>TEMPORADA STRADALE</small><h1>${me.tier} · ${me.elo} ELO</h1><p>Nível ${playerLevel()} · ${levelName(playerLevel())} · ${money(me.worth)}</p><div class="pass-pills"><span>${rows.length} concessionárias</span><span>Top 50 global</span></div></section>${rows.slice(0,50).map((x,i)=>`<div class="item"><b>${i+1}º ${esc(x.name||'Concessionária')} · ${esc(x.tier||eloTier(x.elo||1000))}</b><span>${x.elo||1000} ELO · Nv. ${x.level||1}</span></div>`).join('')}`;
   },
   wrapped() {
     const b = Object.entries(S.brands).sort((a,b) => b[1] - a[1])[0];
@@ -246,11 +251,11 @@ function detailingModal(uid){
  modal('<div class="pad"><h2>Estética automotiva</h2><p>'+esc(c.brand+' '+c.model)+' · valor atual '+money(itemValue(x,c))+'</p><h3>Pintura e envelopamento</h3><div class="detail-colors">'+[['Original','#aeb8b4'],['Rosso Corsa','#c61e2d'],['Nero','#15191b'],['Blu Tour de France','#173c70'],['Giallo Modena','#e8c72e'],['Verde British','#174b3c'],['Prata Nurburgring','#aab2ba']].map(([n,col])=>'<button data-a="paint" data-v="'+uid+'" data-color="'+n+'" style="--paint:'+col+'">'+n+'</button>').join('')+'</div><p>Polimento profissional: '+money(round(base*.012))+' · +3% de valorização (até +20%).</p>'+btn('polish','Polir veículo',uid,'primary')+btn('close','Fechar','','')+'</div>');
 }
 function marketCards() {
-  const list = CARS.filter(c => !isCarPass(c)&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
+  const list = CARS.filter(c => (!isCarPass(c)||c.tag==='frag')&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
   return list.sort(order[filter.sort]||order.price).map(c => {
     let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
     if (c.tag === 'pass' && !S.pass) { label = '🔒 Liberar com CarPass'; a = 'pass'; off = false; }
-    if (c.tag === 'frag') { label = `💜 Trocar 6 fragmentos (${S.frags}/6)`; off = S.frags < 6; }
+    if (c.tag === 'frag') { const cost=fragmentCost(c);label = `💜 Trocar ${cost} fragmentos (${S.frags}/${cost})`; off = S.frags < cost; }
     return `<article class="card">${btn('fav',S.fav.includes(c.id) ? '❤️' : '♡',c.id,'heart')}${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<small>PREÇO DE COMPRA</small> ${trend(c)}<div class="price">${money(price(c))}</div>${btn(a,label,c.id,'primary wide',off)}</article>`;
   }).join('') || '<p>Nenhum carro encontrado.</p>';
 }
@@ -316,11 +321,11 @@ function parseMoney(text) {
 function chatText(text) {
   const h = S.chats.find(x => x.id === chatId); if (!h || !text.trim()) return;
   reply(h, text.trim(), 1); const n = parseMoney(text);
-  if (!n) reply(h, 'Entendi. Mas qual valor você consegue fazer?');
+  if (!n) {const t=text.toLowerCase();if(/hist[oó]rico|laudo|revis|proced[eê]ncia/.test(t))reply(h,'Isso é importante para mim. Tem os comprovantes e o laudo para conferir?');else if(/garantia|document|ipva/.test(t))reply(h,'Perfeito. Se estiver tudo regular, fico mais confortável para fechar.');else if(/obrigad|ol[aá]|bom dia|boa tarde/.test(t))reply(h,'Obrigado pela atenção! Qual seria sua melhor condição?');else reply(h,'Entendi seu ponto. Qual sua melhor condição e o que está incluso?');}
   else if (n <= h.max) { toast(`${h.name}: “Fechado!”`); return chatSale(h, n); }
   else {
     h.offer = Math.max(h.offer, round(h.offer + (h.max - h.offer) * rand(.35,.7)));
-    impatient(h, n > h.max * 1.2 ? `Aí ficou longe. Consigo chegar a ${money(h.offer)}.` : `Está quase! Que tal ${money(h.offer)}?`);
+    impatient(h, n > h.max * 1.2 ? `Esse valor ficou acima do que reservei. Meu limite é ${money(h.max)}. Podemos chegar a um meio-termo?` : pick([`Estamos perto. Consigo chegar a ${money(h.offer)}.`,`Se a documentação estiver em dia, consigo ${money(h.offer)}.`,`Tenho aprovação para ${money(h.offer)} e posso fechar agora.`]));
   }
   render();
 }
@@ -414,7 +419,7 @@ const act = {
   fav(id) { S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav,id]; render(); },
   buy(id) {
     const c=byId(id);if(!c)return;
-    if(c.tag==='frag'){if(S.frags<6)return;S.frags-=6;addCar(id,0);}
+    if(c.tag==='frag'){const cost=fragmentCost(c);if(S.frags<cost)return toast('Fragmentos insuficientes.');S.frags-=cost;addCar(id,0,{fragmentPurchase:true});}
     else {const cost=isCarPass(c)?(Number(c.carpassPrice)||round(price(c)*(c.carpassDiscount?1-c.carpassDiscount:.82))):price(c);if(isCarPass(c)&&!S.pass)return;if((!isCarPass(c)&&!available(c))||S.cash<cost)return;S.cash-=cost;addCar(id,cost);}
     toast(name(c)+' entrou no estoque.');render();
   },
@@ -436,20 +441,20 @@ const act = {
   detail(v){detailingModal(v);},
   paint(v,color){const x=S.stock.find(i=>i.uid===Number(v));if(!x)return;const c=byId(x.id),cost=round(price(c)*.025);if(S.cash<cost)return toast('Caixa insuficiente para a pintura.');S.cash-=cost;x.paint=color||'Rosso Corsa';x.condition=Math.min(20,(x.condition||0)+2);toast('Pintura aplicada por '+money(cost)+'.');closeModal();render();},
   polish(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x)return;const c=byId(x.id),cost=round(price(c)*.012);if(S.cash<cost)return toast('Caixa insuficiente para o polimento.');if((x.condition||0)>=20)return toast('Este veículo já está no acabamento máximo.');S.cash-=cost;x.condition=Math.min(20,(x.condition||0)+3);toast('Polimento concluído. +3% de valorização.');closeModal();render();},
-  auctionSell(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x||!x.auctionOnly)return;const c=byId(x.id),roll=Math.random(),mult=roll<.55?rand(1.1,1.8):roll<.88?rand(1.8,4):roll<.98?rand(4,8):rand(8,15),amount=round(price(c)*mult);S.stock=S.stock.filter(i=>i.uid!==x.uid);S.cash+=amount;S.profit+=amount-(x.cost||0);S.sold++;S.comp.day.n++;S.comp.week.n++;S.brands[c.brand]=(S.brands[c.brand]||0)+1;if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;recordConfiguredEventSale(c.brand);S.auctionHistory.unshift({model:name(c),amount,day:dateKey(),multiplier:mult});S.auctionHistory=S.auctionHistory.slice(0,30);toast('Leilão encerrado em '+money(amount)+' ('+Math.round(mult*100)+'% da referência).');render();},
+  auctionSell(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x||!x.auctionOnly)return;const c=byId(x.id),roll=Math.random(),mult=roll<.55?rand(1.1,1.8):roll<.88?rand(1.8,4):roll<.98?rand(4,8):rand(8,15),amount=round(price(c)*mult);S.stock=S.stock.filter(i=>i.uid!==x.uid);S.cash+=amount;S.profit+=amount-(x.cost||0);S.sold++;S.comp.day.n++;S.comp.week.n++;S.brands[c.brand]=(S.brands[c.brand]||0)+1;if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;recordConfiguredEventSale(c.brand);const rival=pick(['NinaMotors','Garagem Sul','TurboLéo','Lia Garage','V8 Collection','Prime Motors','Blackline Autos']);S.auctionHistory.unshift({model:name(c),amount,day:dateKey(),multiplier:mult,buyer:rival});S.auctionHistory=S.auctionHistory.slice(0,30);toast(rival+' venceu a disputa com '+money(amount)+' ('+Math.round(mult*100)+'% da referência).');render();},
   theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
   newchat() {
     if (!S.stock.some(x=>!x.auctionOnly)) return toast('Tenha um veículo negociável no estoque primeiro.');
     if (S.chats.length >= (S.club ? 25 : 3)) return toast('Sua lista de conversas está cheia.');
     const eligible=S.stock.filter(x=>!x.auctionOnly);if(!eligible.length)return toast('Veículos de coleção só podem ser negociados em leilão.');const x=pick(eligible),c=byId(x.id),profile=int(0,2),max=round(itemValue(x,c)*rand(1.08,1.28)),offer=round(itemValue(x,c)*rand(.96,1.06));
-    const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:4, asked:false, used:[], messages:[[0,`Oi! O ${name(c)} ainda está disponível? Pensei em ${money(offer)}.`]] };
+    const openings=[`Olá! Vi o anúncio do ${name(c)}. Ainda está disponível?`,`Boa tarde! Estou procurando um ${name(c)}. Tem histórico de manutenção e laudo?`,`Oi! Acompanho esse modelo há algum tempo. Consideraria ${money(offer)} à vista?`,`Sou colecionador e gostei desse ${name(c)}. Podemos conversar sobre procedência?`];const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:5, asked:false, used:[], messages:[[0,pick(openings)]] };
     S.chats.push(h); chatId = h.id; render();
   },
   openchat(v) { chatId = +v; render(); },
-  ask() { const h = S.chats.find(x => x.id === chatId); h.asked = true; reply(h,'O que é mais importante para você?',1); reply(h,PROFILES[h.profile].hint); render(); },
+  ask() { const h = S.chats.find(x => x.id === chatId); h.asked = true; reply(h,'Antes de avançarmos, me conta o que é decisivo para você nessa compra.',1); reply(h,PROFILES[h.profile].hint); render(); },
   argue(id) {
     const h = S.chats.find(x => x.id === chatId); h.used.push(id); reply(h,ARGUMENTS[id][1],1);
-    if (PROFILES[h.profile].likes === id) { h.max = round(h.max * 1.05); h.offer = round(h.offer * 1.04); reply(h,`Era isso que eu queria ouvir. Posso subir para ${money(h.offer)}.`); }
+    if (PROFILES[h.profile].likes === id) { h.max = round(h.max * 1.05); h.offer = round(h.offer * 1.04); reply(h,pick([`É exatamente esse cuidado que procuro. Consigo melhorar para ${money(h.offer)}.`,`Gostei da transparência. Se fecharmos hoje, chego a ${money(h.offer)}.`,`Isso me deixa mais seguro. Minha proposta agora é ${money(h.offer)}.`])); }
     else impatient(h,'Certo, mas isso não pesa muito na minha decisão.');
     render();
   },
