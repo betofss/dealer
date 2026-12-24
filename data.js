@@ -77,6 +77,14 @@ const prestigeCars=[
 ];
 prestigeCars.forEach(c=>{c.category='Superesportivos';c.unlockAt=c.price>=200000000?100000000:c.price>=100000000?20000000:c.price>=50000000?8000000:2000000;});
 CARS.push(...prestigeCars);
+const hyperCars=[
+  car('la-voiture-noire','Bugatti','La Voiture Noire',2019,1500,'Cupê',520000000,'Bugatti_La_Voiture_Noire.jpg'),
+  car('zonda-hp-barchetta','Pagani','Zonda HP Barchetta',2018,800,'Barchetta',430000000,'Pagani_Zonda_HP_Barchetta.jpg'),
+  car('sweptail','Rolls-Royce','Sweptail',2017,460,'Cupê',390000000,'Rolls-Royce_Sweptail.jpg'),
+  car('cc850','Koenigsegg','CC850',2024,1385,'Cupê',365000000,'Koenigsegg_CC850.jpg')
+];
+hyperCars.forEach(c=>{c.category='Superesportivos';c.unlockAt=200000000;});
+CARS.push(...hyperCars);
 
 const executiveCars=[
   car('r8-v10','Audi','R8 V10 Performance',2021,620,'Cupê',2100000,'Audi_R8_V10_Performance.jpg'),
