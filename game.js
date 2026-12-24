@@ -33,12 +33,12 @@ const fresh = () => ({
   ipva:3, boost:3, undo:5, frags:0, seller:false, sold:0, profit:0, defaults:0, best:0, brands:{},
   trends:{}, visits:0, client:null, last:null, chats:[], theme:'estudio', season:Date.now(), nextId:1,
   comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} },
-  staff:[], lastBillDay:dateKey(), billHistory:[], vipLastClaim:Date.now(), vipPartCursor:0, parts:{}, collection:[], ferrariEvent:null, nextEventAt:Date.now()+8*60000, auctionHistory:[]
+  staff:[], lastBillDay:dateKey(), billHistory:[], vipLastClaim:Date.now(), vipPartCursor:0, vipActive:false, vipRewardLevel:0, parts:{}, collection:[], eventProgress:{}, eventClaimed:[], ferrariEvent:null, nextEventAt:Date.now()+8*60000, auctionHistory:[]
 });
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
-S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
+S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.vipActive=!!S.vipActive; S.vipRewardLevel=Number(S.vipRewardLevel)||0; S.eventProgress=S.eventProgress||{}; S.eventClaimed=Array.isArray(S.eventClaimed)?S.eventClaimed:[]; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
 let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const order={price:(a,b)=>price(a)-price(b),deal:(a,b)=>(price(b)-b.price)-(price(a)-a.price),cv:(a,b)=>(b.cv||0)-(a.cv||0),fav:(a,b)=>Number(S.fav.includes(b.id))-Number(S.fav.includes(a.id))};
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } if(window.playerCloudSave)window.playerCloudSave(S); };
@@ -51,6 +51,14 @@ const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).l
 const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
 const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
 const isUnlocked=c=>!c.unlockAt||worth()>=c.unlockAt;
+const VIP_LEVEL_REWARDS=[null,{cash:25000,pist:50,parts:1},{cash:50000,pist:100,frags:1,parts:1},{cash:100000,pist:150,parts:2},{cash:250000,pist:250,parts:2},{cash:500000,pist:500,frags:2,parts:3},{cash:1000000,pist:750,parts:3},{cash:2000000,pist:1000,frags:3,parts:4},{cash:5000000,pist:1500,parts:4},{cash:10000000,pist:2500,frags:5,parts:5},{cash:25000000,pist:5000,frags:10,parts:8}];
+function grantVipLevelRewards(){
+ if(!S.vipActive)return false;
+ const level=vipLevel(),last=Math.max(0,Number(S.vipRewardLevel)||0);
+ if(level<=last)return false;
+ for(let n=last+1;n<=level;n++){const r=VIP_LEVEL_REWARDS[n]||{};S.cash+=r.cash||0;S.pist+=r.pist||0;S.frags+=r.frags||0;for(let j=0;j<(r.parts||0);j++){const idx=((n*7)+(j*11)+S.vipPartCursor)%VIP_PARTS.length;S.parts[idx]=(S.parts[idx]||0)+1;S.vipPartCursor++;}}
+ S.vipRewardLevel=level;toast('VIP evoluiu para o nível '+level+'! Recompensas de evolução creditadas.');return true;
+}
 function tierForWorth(v=worth()){return v>=400e6?9:v>=200e6?8:v>=100e6?7:v>=50e6?6:v>=20e6?5:v>=8e6?4:v>=2e6?3:v>=500e3?2:1;}
 function tierLabel(t){return ['','Inicial','Regional','Premium','Executivo','Prestígio','Luxo','Superluxo','Colecionador','Elite'][t]||'Elite';}
 function valueBand(t){const bands=[[0,180000],[90000,650000],[350000,2200000],[1200000,9000000],[5000000,30000000],[18000000,90000000],[50000000,180000000],[100000000,320000000],[180000000,600000000],[350000000,1200000000]];return bands[Math.max(0,Math.min(9,t))];}
@@ -236,6 +244,7 @@ function marketCards() {
   }).join('') || '<p>Nenhum carro encontrado.</p>';
 }
 function render() {
+  grantVipLevelRewards();
   shell(); $('#main').innerHTML = views[page](); save();
   if (page === 'vendas') enableDrag();
   const m = $('#messages'); if (m) m.scrollTop = m.scrollHeight;
@@ -333,7 +342,7 @@ function standings(id, final = false) {
   return [...COMPS[id].bots.map(b => [b[0], Math.floor(b[1] * part)]), ['Você',S.comp[id].n]].sort((a,b) => b[1] - a[1]);
 }
 function tickVip(){
- const now=Date.now(),cycle=15*60000;if(now-S.vipLastClaim<cycle)return false;const elapsed=Math.min(4,Math.floor((now-S.vipLastClaim)/cycle)),level=vipLevel();
+ if(!S.vipActive)return false;const now=Date.now(),cycle=15*60000;if(now-S.vipLastClaim<cycle)return false;const elapsed=Math.min(4,Math.floor((now-S.vipLastClaim)/cycle)),level=vipLevel();
  for(let n=0;n<elapsed;n++){const count=1+Math.floor(level/3);for(let i=0;i<count;i++){const idx=S.vipPartCursor%VIP_PARTS.length;S.parts[idx]=(S.parts[idx]||0)+1;S.vipPartCursor++;}S.cash+=5000*level;S.pist+=100*level;S.frags+=Math.max(1,Math.floor(level/4));}
  S.vipLastClaim+=elapsed*cycle;toast('👑 VIP nível '+level+': recompensa recebida!');return true;
 }
