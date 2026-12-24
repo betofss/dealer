@@ -125,9 +125,9 @@ function closeModal() { $('#modal').innerHTML = ''; N = null; crate = null; }
 function shell() {
   const link = (id, text, n = '') => `<button class="nav ${page === id ? 'on' : ''}" data-a="go" data-v="${id}">${text}${n ? `<i>${n}</i>` : ''}</button>`;
   $('#nav').innerHTML = `<div class="logo"><span>S</span>STRADALE</div>
-    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Garagem',S.stock.length)}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
+    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Estoque',S.stock.length)}${link('estetica','✨ Estética')}${link('leilao','🔨 Leilões')}${link('vip','👑 VIP')}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
-    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}`;
+    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}<a class="nav" href="./admin.html">🛠️ Administração / Entrar</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
   $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
     btn('track','🏆 Prêmios') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
@@ -345,7 +345,8 @@ function rollover() {
 
 /* ---------- Ações dos botões ---------- */
 const act = {
-  go(v) { page = v; render(); scrollTo(0,0); },
+  go(v) { page = v; if(v==='mercado')marketTab='mercado'; render(); scrollTo(0,0); },
+  marketTab(v){marketTab=v;render();},
   category(v) { filter.category = v; render(); },
   close: closeModal, club: clubModal, track: trackModal,
   dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
@@ -425,7 +426,7 @@ const act = {
 document.addEventListener('click', e => {
   if (e.target.id === 'modal' && !crate) return closeModal();
   const b = e.target.closest('[data-a]');
-  if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset.v);
+  if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset.v,b.dataset.color);
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'slider') { N.price = +e.target.value; updateNegotiation(); }
