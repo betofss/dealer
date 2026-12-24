@@ -37,6 +37,82 @@ const CARS = window.CARS = [
   car('mistral','Bugatti','W16 Mistral',2024,1600,'Conversível',35000000,'Bugatti_Mistral_2.jpg','frag')
 ];
 
+// Recompensas de eventos: dez Ferrari de coleção, exclusivos de leilão.
+CARS.push(
+  car('ferrari-250-gto','Ferrari','250 GTO',1962,300,'Cupê',85000000,'Ferrari_250_GTO_(1962).jpg','auction'),
+  car('ferrari-288-gto','Ferrari','288 GTO',1984,400,'Cupê',42000000,'Ferrari_288_GTO.jpg','auction'),
+  car('ferrari-f40lm','Ferrari','F40 LM',1994,720,'Cupê',65000000,'Ferrari_F40_LM.jpg','auction'),
+  car('ferrari-f50gt','Ferrari','F50 GT',1996,750,'Cupê',72000000,'Ferrari_F50_GT.jpg','auction'),
+  car('ferrari-enzo-fxx','Ferrari','Enzo FXX',2005,800,'Cupê',68000000,'Ferrari_Enzo_FXX.jpg','auction'),
+  car('ferrari-599xx','Ferrari','599XX',2010,730,'Cupê',38000000,'Ferrari_599XX.jpg','auction'),
+  car('ferrari-fxxk','Ferrari','FXX-K',2015,1050,'Cupê',90000000,'Ferrari_FXX-K.jpg','auction'),
+  car('ferrari-monza-sp2','Ferrari','Monza SP2',2019,810,'Barchetta',55000000,'Ferrari_Monza_SP2.jpg','auction'),
+  car('ferrari-sf90xx','Ferrari','SF90 XX Stradale',2023,1030,'Cupê',62000000,'Ferrari_SF90_XX_Stradale.jpg','auction'),
+  car('ferrari-daytona-sp3-competizione','Ferrari','Daytona SP3 Competizione',2024,840,'Barchetta',78000000,'Ferrari_Daytona_SP3.jpg','auction')
+
+);
+
+// Expansão progressiva do catálogo: marcas e modelos de alto luxo.
+const prestigeCars=[
+  car('chiron','Bugatti','Chiron',2022,1500,'Cupê',180000000,'Bugatti_Chiron_at_IAA_2017.jpg'),
+  car('divo','Bugatti','Divo',2020,1500,'Cupê',260000000,'Bugatti_Divo_GIMS_2019.jpg'),
+  car('jesko','Koenigsegg','Jesko Absolut',2024,1600,'Cupê',310000000,'Koenigsegg_Jesko.jpg'),
+  car('agera-rs','Koenigsegg','Agera RS',2018,1160,'Cupê',210000000,'Koenigsegg_Agera_RS_Geneva_2018.jpg'),
+  car('huayra-roadster','Pagani','Huayra Roadster',2018,764,'Conversível',190000000,'Pagani_Huayra_Roadster.jpg'),
+  car('zonda-f','Pagani','Zonda F',2006,602,'Cupê',175000000,'Pagani_Zonda_F.jpg'),
+  car('svj','Lamborghini','Aventador SVJ',2020,770,'Cupê',95000000,'Lamborghini_Aventador_SVJ.jpg'),
+  car('sian','Lamborghini','Sián FKP 37',2021,819,'Cupê',145000000,'Lamborghini_Sian_FKP_37.jpg'),
+  car('sf90','Ferrari','SF90 Stradale',2022,1000,'Cupê',125000000,'Ferrari_SF90_Stradale.jpg'),
+  car('812comp','Ferrari','812 Competizione',2022,830,'Cupê',115000000,'Ferrari_812_Competizione.jpg'),
+  car('senna','McLaren','Senna',2019,800,'Cupê',105000000,'McLaren_Senna.jpg'),
+  car('speedtail','McLaren','Speedtail',2021,1070,'Cupê',165000000,'McLaren_Speedtail.jpg'),
+  car('phantom','Rolls-Royce','Phantom VIII',2023,571,'Sedã',85000000,'Rolls-Royce_Phantom_VIII.jpg'),
+  car('bacalar','Bentley','Bacalar',2021,659,'Conversível',98000000,'Bentley_Bacalar.jpg'),
+  car('valkyrie','Aston Martin','Valkyrie',2023,1160,'Cupê',220000000,'Aston_Martin_Valkyrie.jpg'),
+  car('amg-one','Mercedes-AMG','One',2023,1063,'Cupê',190000000,'Mercedes-AMG_One.jpg'),
+  car('gt2rs','Porsche','911 GT2 RS',2018,700,'Cupê',48000000,'Porsche_911_GT2_RS.jpg'),
+  car('nevera','Rimac','Nevera',2024,1914,'Cupê',230000000,'Rimac_Nevera.jpg'),
+  car('evija','Lotus','Evija',2024,2011,'Cupê',205000000,'Lotus_Evija.jpg'),
+  car('t50','Gordon Murray','T.50',2023,663,'Cupê',155000000,'Gordon_Murray_T.50.jpg')
+];
+prestigeCars.forEach(c=>{c.category='Superesportivos';c.unlockAt=c.price>=200000000?100000000:c.price>=100000000?20000000:c.price>=50000000?8000000:2000000;});
+CARS.push(...prestigeCars);
+const hyperCars=[
+  car('la-voiture-noire','Bugatti','La Voiture Noire',2019,1500,'Cupê',520000000,'Bugatti_La_Voiture_Noire.jpg'),
+  car('zonda-hp-barchetta','Pagani','Zonda HP Barchetta',2018,800,'Barchetta',430000000,'Pagani_Zonda_HP_Barchetta.jpg'),
+  car('sweptail','Rolls-Royce','Sweptail',2017,460,'Cupê',390000000,'Rolls-Royce_Sweptail.jpg'),
+  car('cc850','Koenigsegg','CC850',2024,1385,'Cupê',365000000,'Koenigsegg_CC850.jpg')
+];
+hyperCars.forEach(c=>{c.category='Superesportivos';c.unlockAt=200000000;});
+CARS.push(...hyperCars);
+
+const executiveCars=[
+  car('r8-v10','Audi','R8 V10 Performance',2021,620,'Cupê',2100000,'Audi_R8_V10_Performance.jpg'),
+  car('911-turbo-s','Porsche','911 Turbo S',2023,650,'Cupê',2800000,'Porsche_911_Turbo_S.jpg'),
+  car('gtr-nismo','Nissan','GT-R Nismo',2021,600,'Cupê',1750000,'Nissan_GT-R_Nismo.jpg'),
+  car('amg-gt-black','Mercedes-AMG','GT Black Series',2021,730,'Cupê',3200000,'Mercedes-AMG_GT_Black_Series.jpg'),
+  car('mclaren-720s','McLaren','720S',2022,720,'Cupê',4500000,'McLaren_720S.jpg'),
+  car('huracan-sto','Lamborghini','Huracán STO',2022,640,'Cupê',6200000,'Lamborghini_Huracan_STO.jpg'),
+  car('488-pista','Ferrari','488 Pista',2019,720,'Cupê',7800000,'Ferrari_488_Pista.jpg'),
+  car('dbs-superleggera','Aston Martin','DBS Superleggera',2022,725,'Cupê',3900000,'Aston_Martin_DBS_Superleggera.jpg'),
+  car('continental-speed','Bentley','Continental GT Speed',2023,659,'Cupê',3100000,'Bentley_Continental_GT_Speed.jpg'),
+  car('bmw-m8-comp','BMW','M8 Competition',2023,625,'Cupê',1350000,'BMW_M8_Competition.jpg')
+];
+executiveCars.forEach(c=>{c.category='Luxo';c.unlockAt=c.price>=6000000?8000000:c.price>=3000000?2000000:500000;});
+CARS.push(...executiveCars);
+
+// Série CarPass: modelos separados do Mercado com preço especial de membro.
+const carPassCars=[
+  car('carpass-senna','McLaren','Senna GTR',2020,825,'Cupê',125000000,'McLaren_Senna_GTR.jpg','pass'),
+  car('carpass-huayra','Pagani','Huayra BC',2017,789,'Cupê',145000000,'Pagani_Huayra_BC.jpg','pass'),
+  car('carpass-jesko','Koenigsegg','Jesko Attack',2022,1600,'Cupê',280000000,'Koenigsegg_Jesko.jpg','pass'),
+  car('carpass-divo','Bugatti','Divo',2020,1500,'Cupê',310000000,'Bugatti_Divo_GIMS_2019.jpg','pass'),
+  car('carpass-svj','Lamborghini','Aventador SVJ 63',2020,770,'Cupê',115000000,'Lamborghini_Aventador_SVJ.jpg','pass'),
+  car('carpass-phantom','Rolls-Royce','Phantom EWB',2024,571,'Sedã',105000000,'Rolls-Royce_Phantom_VIII.jpg','pass')
+];
+carPassCars.forEach(c=>{c.category='CarPass';c.carpassDiscount=.32;});
+CARS.push(...carPassCars);
+
 const NAMES = ['Lorena Rodrigues','Sophia Freitas','Rafael Nunes','Camila Prado','Diego Martins','Helena Costa',
   'Bruno Tavares','Marina Lopes','Caio Ribeiro','Patrícia Moura','André Farias','Bianca Teles','Otávio Reis','Juliana Melo'];
 
