@@ -32,6 +32,12 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
+    match /npcFactions/{factionId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
+    match /npcFactionMembers/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+    match /npcFactionMissionClaims/{claimId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
+    match /soloAuctions/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
+    match /soloAuctionBids/{bidId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
+    match /npcContracts/{contractId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
     match /serverConfig/{configId} {
       allow read: if signedIn();
       allow write: if false;
