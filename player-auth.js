@@ -13,6 +13,8 @@
   let loading = false;
   let activeUid = null;
   let lastSavedAt = 0;
+  let cloudRevision = 0;
+  let cloudConflict = false;
 
   window.PLAYER_USER = null;
   window.HAS_GUEST_BACKUP = false;
@@ -44,15 +46,30 @@
     const snapshot = cloneState(state);
     const playerRef = cloud.db.collection('players').doc(uid);
     const user = window.PLAYER_USER;
-    await playerRef.set({
-      uid,
-      email: user && user.email || null,
-      state: snapshot,
-      schemaVersion: 2,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    await cloud.db.runTransaction(async tx => {
+      const current = await tx.get(playerRef);
+      const remoteRevision = current.exists ? Number(current.data().revision || 0) : 0;
+      if (remoteRevision !== cloudRevision) {
+        cloudConflict = true;
+        throw new Error('CONFLICT: existe um progresso mais recente salvo em outro dispositivo. Recarregue a página antes de continuar para evitar sobrescrever dados.');
+      }
+      cloudRevision = remoteRevision + 1;
+      tx.set(playerRef, {
+        uid,
+        email: user && user.email || null,
+        state: snapshot,
+        schemaVersion: 3,
+        revision: cloudRevision,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    });
 
     // Mantém o ranking derivado do mesmo snapshot salvo, sem atrasar o save principal.
+    let playerProfile = {};
+    try {
+      const profileSnap = await cloud.db.collection('playerProfiles').doc(uid).get();
+      if (profileSnap.exists) playerProfile = profileSnap.data() || {};
+    } catch (e) { console.warn('Perfil não pôde ser carregado para o ranking.', e); }
     const elo = Math.max(600, Number(snapshot.elo || 1000));
     const profit = Math.max(0, Number(snapshot.profit || 0));
     const sold = Math.max(0, Number(snapshot.sold || 0));
@@ -60,7 +77,11 @@
     const level = Math.max(1, Math.min(30, thresholds.filter(x => profit + sold * 2500 >= x).length));
     await cloud.db.collection('leaderboard').doc(uid).set({
       uid,
-      name: user && (user.displayName || (user.email || '').split('@')[0]) || 'Concessionária',
+      name: playerProfile.playerName || (user && (user.displayName || (user.email || '').split('@')[0])) || 'Concessionária',
+      playerName: playerProfile.playerName || '',
+      dealerName: playerProfile.dealerName || '',
+      logoUrl: playerProfile.logoUrl || '',
+      allianceId: playerProfile.allianceId || null,
       elo, level,
       worth: Math.max(0, Number(snapshot.cash || 0)) + (Array.isArray(snapshot.stock) ? snapshot.stock.reduce((sum, item) => sum + Math.max(0, Number(item.cost || 0)), 0) : 0),
       salesValue: Math.max(0, Number(snapshot.soldValue || snapshot.profit || 0)),
@@ -85,7 +106,10 @@
         console.error('Falha ao salvar o progresso na nuvem.', e);
         // Retém o snapshot para uma nova tentativa, sem perder o save local.
         if (activeUid === uid) pendingState = state;
-        setStatus('⚠️ Não foi possível salvar na nuvem. O progresso continua salvo neste navegador; tente novamente.');
+        setStatus(cloudConflict
+          ? '⚠️ Conflito de sincronização: há progresso mais recente em outro dispositivo. Recarregue a página para carregar a versão da nuvem.'
+          : '⚠️ Não foi possível salvar na nuvem. O progresso continua salvo neste navegador; tente novamente.');
+        if (!cloudConflict && navigator.onLine) setTimeout(flushSave, 5000);
       }
     });
     return saveQueue;
@@ -100,6 +124,9 @@
   };
 
   // Tenta concluir uma gravação quando o jogador troca de aba ou fecha a página.
+  window.addEventListener('online', () => { if (pendingState && !cloudConflict) flushSave(); });
+  setInterval(() => { if (pendingState && activeUid && !cloudConflict) flushSave(); }, 15000);
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSave();
   });
@@ -110,6 +137,8 @@
     activeUid = user ? user.uid : null;
     window.PLAYER_USER = user || null;
     pendingState = null;
+    cloudRevision = 0;
+    cloudConflict = false;
 
     if (!user) {
       setStatus('Visitante: progresso salvo somente neste navegador. Entre na conta para salvar na nuvem.');
@@ -133,10 +162,12 @@
             window.HAS_GUEST_BACKUP = true;
           }
         } catch (e) {}
+        cloudRevision = Number(snap.data().revision || 0);
         window.S = { ...window.S, ...snap.data().state };
         setStatus('☁️ Progresso da nuvem carregado. Suas próximas alterações serão salvas automaticamente.');
       } else {
         // Primeiro login: migra o progresso local atual para a conta.
+        cloudRevision = 0;
         await writeProgress(user.uid, window.S);
         setStatus('☁️ Seu progresso local foi migrado para a nuvem.');
       }
