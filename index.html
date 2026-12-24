@@ -1,39 +1,44 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>STRADALE | Simulador de concessionária</title>
-  <meta name="theme-color" content="#071b17">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <aside id="nav"></aside>
-  <div class="shell">
-    <header id="top"></header>
-    <main id="main"></main>
+<html lang="pt-BR"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071b17"><meta name="description" content="STRADALE — construa seu império automotivo.">
+<title>STRADALE | Entre para o jogo</title><link rel="manifest" href="./manifest.json"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+</head><body>
+<section id="authGate" class="auth-gate" aria-live="polite">
+ <div class="auth-top"><a class="auth-brand" href="./"><span>S</span> STRADALE</a><span class="auth-kicker">AUTOMOTIVE BUSINESS SIMULATOR</span></div>
+ <div class="auth-stage">
+  <div class="auth-visual"><div class="auth-orbit orbit-one"></div><div class="auth-orbit orbit-two"></div><div class="auth-car-mark" aria-hidden="true">S</div><div class="auth-visual-copy"><span>BUILD YOUR LEGACY</span><strong>O próximo capítulo<br>é seu.</strong><small>Estratégia. Negociação. Patrimônio.</small></div></div>
+  <div class="auth-content">
+   <div id="introFlow">
+    <div class="intro-meta"><span id="introCounter">01 / 04</span><span>CONHEÇA A STRADALE</span></div>
+    <article class="intro-slide active" data-intro-slide="0"><span class="intro-icon">01</span><p class="auth-eyebrow">SEU IMPÉRIO COMEÇA AQUI</p><h1>Mais que vender carros.<br><em>Construa um legado.</em></h1><p>Assuma o comando da sua concessionária, encontre oportunidades e transforme decisões inteligentes em patrimônio.</p></article>
+    <article class="intro-slide" data-intro-slide="1" hidden><span class="intro-icon">02</span><p class="auth-eyebrow">UM MERCADO VIVO</p><h1>Negocie. Evolua.<br><em>Domine o mercado.</em></h1><p>Compre veículos, negocie com clientes e concorra com concessionárias rivais controladas por inteligência artificial.</p></article>
+    <article class="intro-slide" data-intro-slide="2" hidden><span class="intro-icon">03</span><p class="auth-eyebrow">PROGRESSÃO E PRESTÍGIO</p><h1>Cada conquista<br><em>abre novas portas.</em></h1><p>Suba de nível, dispute ligas, participe de eventos e desbloqueie recompensas para montar sua coleção.</p></article>
+    <article class="intro-slide" data-intro-slide="3" hidden><span class="intro-icon">04</span><p class="auth-eyebrow">SUA HISTÓRIA, SEU RITMO</p><h1>Uma garagem.<br><em>Possibilidades infinitas.</em></h1><p>Cuide do caixa, amplie sua operação e faça seu nome entre os maiores negociantes da STRADALE.</p></article>
+    <div class="intro-dots"><i class="active"></i><i></i><i></i><i></i></div>
+    <div class="intro-actions"><button id="introBack" class="auth-back" type="button" hidden>Voltar</button><button id="introNext" class="auth-primary" type="button">Continuar <span>→</span></button></div>
+    <button id="introSkip" class="auth-skip" type="button">Pular apresentação</button>
+   </div>
+   <div id="authScreen" hidden>
+    <p class="auth-eyebrow">ACESSO AO UNIVERSO STRADALE</p><h1 id="authTitle">Crie sua conta.</h1><p id="authSubtitle" class="auth-subtitle">Seu progresso será salvo na nuvem e ficará disponível quando você voltar.</p>
+    <div class="auth-tabs"><button type="button" data-auth-mode="signup" class="active">Criar conta</button><button type="button" data-auth-mode="signin">Já tenho conta</button></div>
+    <form id="playerAuthForm" class="account-form" novalidate>
+     <label class="signup-only">Nome de jogador<input name="playerName" type="text" minlength="2" maxlength="24" autocomplete="nickname" placeholder="Como quer ser conhecido?" required></label>
+     <label>E-mail<input name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required></label>
+     <label>Senha<input name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo de 6 caracteres" required></label>
+     <label class="signup-only">Confirmar senha<input name="confirmPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Digite a senha novamente" required></label>
+     <button id="authSubmit" class="auth-primary auth-submit" type="submit" value="signup">Criar minha conta <span>→</span></button>
+    </form>
+    <p id="playerAuthStatus" class="auth-status" role="status">Ao continuar, você concorda em jogar seguindo as regras da STRADALE.</p><button id="authBackToIntro" class="auth-skip" type="button">← Voltar à apresentação</button>
+   </div>
+   <div id="authLoading" hidden><span class="auth-loader"></span><p id="authLoadingText">Verificando sua sessão segura…</p></div>
   </div>
-  <div id="modal"></div>
-  <div id="toasts" aria-live="polite"></div>
-  <script src="data.js"></script>
-  <script src="vip-parts.js"></script>
-  <!-- Firebase compat SDK: mantém os arquivos clássicos do jogo sem exigir bundler. -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
-  <script src="firebase-init.js"></script>
-  <script src="game.js"></script>
-  <script src="cloud-sync.js"></script>
-  <script src="player-auth.js"></script>
-  <script src="community.js"></script>
-  <script src="server-systems.js"></script>
-  <script>
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(error => console.warn("PWA indisponível:", error)));
-    }
-  </script>
-</body>
-</html>
+ </div>
+ <footer class="auth-footer"><span>© STRADALE</span><span>SEU PROGRESSO. SUA CONTA. SUA CONQUISTA.</span><span>V 1.0</span></footer>
+</section>
+<div id="gameApp" hidden><aside id="nav"></aside><div class="shell"><header id="top"></header><main id="main"></main></div><div id="modal"></div><div id="toasts" aria-live="polite"></div></div>
+<script src="data.js"></script><script src="vip-parts.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
+<script src="firebase-init.js"></script><script src="game.js"></script><script src="cloud-sync.js"></script><script src="player-auth.js"></script><script src="community.js"></script><script src="server-systems.js"></script>
+<script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("PWA indisponível:",error)));</script>
+</body></html>
