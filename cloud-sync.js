@@ -1,19 +1,16 @@
-/* Catálogo/mercado globais. Progresso individual permanece local nesta etapa. */
+/* Preserve local seed catalog and merge remote additions/edits by vehicle ID. */
 (() => {
-  const cloud = window.dealerFirebase;
-  if (!cloud) return;
-  let first = true;
-  cloud.db.collection("public").doc("game").onSnapshot(snapshot => {
-    if (!snapshot.exists) return;
-    const data = snapshot.data() || {};
-    if (Array.isArray(data.vehicles) && Array.isArray(window.CARS)) {
-      const safe = data.vehicles.filter(v => v && typeof v.id === "string" && typeof v.brand === "string" && typeof v.model === "string");
-      if (safe.length) window.CARS.splice(0, window.CARS.length, ...safe);
-    }
-    if (data.market && window.S && data.market.trends) window.S.trends = { ...window.S.trends, ...data.market.trends };
-    if (!first && typeof window.render === "function" && !document.querySelector("#modal:not(:empty)")) {
-      try { window.render(); } catch (e) { console.warn(e); }
-    }
-    first = false;
-  }, error => console.warn("Usando catálogo local: ", error));
+ const cloud=window.dealerFirebase; if(!cloud)return;
+ const base=(window.CARS||[]).map(c=>({...c})); let first=true;
+ cloud.db.collection('public').doc('game').onSnapshot(s=>{
+  if(!s.exists)return; const d=s.data()||{};
+  if(Array.isArray(d.vehicles)&&d.vehicles.length&&Array.isArray(window.CARS)){
+   const merged=new Map(base.map(c=>[c.id,c]));
+   d.vehicles.forEach(v=>{if(v&&typeof v.id==='string'&&v.brand&&v.model)merged.set(v.id,{...merged.get(v.id),...v});});
+   window.CARS.splice(0,window.CARS.length,...merged.values());
+  }
+  if(d.market&&d.market.trends&&window.S)window.S.trends={...window.S.trends,...d.market.trends};
+  if(!first&&typeof window.render==='function'&&!document.querySelector('#modal:not(:empty)'))window.render();
+  first=false;
+ },e=>console.warn('Firestore indisponível; catálogo local preservado.',e));
 })();
