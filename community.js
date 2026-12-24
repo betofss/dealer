@@ -49,12 +49,13 @@
   const rankingPanel = () => '<section class="card"><h2>Rankings do servidor</h2><p>Patrimônio e desempenho sincronizados das contas conectadas.</p><div id="globalRanks">Carregando rankings…</div></section>';
   async function ranks() {
     try {
-      const snap=await db.collection('leaderboard').orderBy('elo','desc').limit(200).get();
-      const rows=snap.docs.map(d=>({uid:d.id,...d.data()}));
-      window.DEALER_LEADERBOARD=rows;
+      const keys=['elo','worth','sales','salesValue','bestSale','bestProfit','stockCount'];
+      const snaps=await Promise.all(keys.map(key=>db.collection('leaderboard').orderBy(key,'desc').limit(key==='elo'?200:10).get()));
+      const lists=Object.fromEntries(keys.map((key,i)=>[key,snaps[i].docs.map(d=>({uid:d.id,...d.data()}))]));
+      window.DEALER_LEADERBOARD=lists.elo;
       const metrics=[['worth','Patrimônio',true],['sales','Número de vendas',false],['salesValue','Faturamento acumulado',true],['bestSale','Maior valor de venda',true],['bestProfit','Maior lucro em uma venda',true],['stockCount','Veículos em estoque',false]];
       const el=$('#globalRanks');
-      if(el)el.innerHTML=metrics.map(([key,label,currency])=>'<section class="panel-lite"><h3>'+label+'</h3><ol>'+[...rows].sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)).slice(0,10).map(r=>'<li><b>'+esc(r.dealerName||r.name||'Concessionária')+'</b> — '+(currency?money(r[key]):(Number(r[key])||0).toLocaleString('pt-BR'))+(key==='worth'?' · '+esc(r.division||'Bronze · Bairro'):'')+'</li>').join('')+'</ol></section>').join('');
+      if(el)el.innerHTML=metrics.map(([key,label,currency])=>'<section class="panel-lite"><h3>'+label+'</h3><ol>'+lists[key].map(r=>'<li><b>'+esc(r.dealerName||r.name||'Concessionária')+'</b> — '+(currency?money(r[key]):(Number(r[key])||0).toLocaleString('pt-BR'))+(key==='worth'?' · '+esc(r.division||'Bronze · Bairro'):'')+'</li>').join('')+'</ol></section>').join('');
     } catch(e) { const el=$('#globalRanks');if(el)el.textContent='Ranking indisponível: '+e.message; }
   }
   function renderPage() {
