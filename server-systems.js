@@ -59,7 +59,7 @@
    if(op==='faction-mission')await mutate('completeNpcFactionMission',{factionId:id});
    if(op==='auction-refresh'){await call('refreshNpcAuctions',{});}
    if(op==='auction-bid'){await mutate('placeSoloAuctionBid',{lotId:id,amount:Number(b.dataset.min)});}
-   if(op==='contract-accept')await mutate('respondNpcContract',{contractId:id,decision:'accept'});
+   if(op==='contract-accept'){await mutate('respondNpcContract',{contractId:id,decision:'accept'});await call('recordSeasonActivity',{kind:'npc',amount:1});}
    if(op==='contract-reject')await mutate('respondNpcContract',{contractId:id,decision:'reject'});
    if(op==='npc-buy'){await mutate('buyNpcVehicle',{listingId:id});await call('recordSeasonActivity',{kind:'npc',amount:1});}
    if(op==='upgrade'){await mutate('upgradeDealership',{kind:b.dataset.kind});await call('recordSeasonActivity',{kind:'upgrade',amount:1});}
@@ -80,7 +80,8 @@
    if(f.id==='sysRepay')await mutate('repayBankLoan',{amount:Number(v.get('amount'))});
    if(f.id==='sysInvest')await mutate('investBank',{amount:Number(v.get('amount')),risk:v.get('risk')});
    if(f.id==='sysNpcSell'){await mutate('sellNpcVehicle',{vehicleUid:Number(v.get('vehicleUid')),dealerId:v.get('dealerId')});await call('recordSeasonActivity',{kind:'npc',amount:1});}
-   if(f.id!=='sysNpcSell')await call('recordSeasonActivity',{kind:'bank',amount:1});
+   if(f.id==='sysLoan'||f.id==='sysRepay'||f.id==='sysInvest')await call('recordSeasonActivity',{kind:'bank',amount:1});
+   if(f.id==='sysContract')await call('recordSeasonActivity',{kind:'npc',amount:1});
    await render();
   }catch(err){const status=$('#sysStatus');if(status)status.textContent=err.message||'Não foi possível concluir a operação.';}
   finally{busy=false;}
