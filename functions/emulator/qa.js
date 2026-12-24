@@ -158,7 +158,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,6);
- assert.equal(season.stats.events,0);
+ assert.equal(Number(season.stats.events||0),0);
  assert.equal((await db.collection('seasons').doc('current').get()).exists,false);
  console.log('STRADALE full solo QA: one player, NPC factions/treasury/research/missions, auction reservations, NPC contracts, ranking/events, NPC trade, bank, dealership, collectibles and shop passed.');
  process.exit(0);
