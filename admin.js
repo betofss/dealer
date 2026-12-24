@@ -20,6 +20,7 @@
   }
   async function publish(patch){try{await ref.set({...patch,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("Alterações publicadas para todos os jogadores.");}catch(e){status("Falha ao publicar: "+e.message);}}
   async function load(user){
+    if(user.uid!=="x30qwCumZybB9E2C2TMyocohrOA2"){await cloud.auth.signOut();$("#loginMsg").textContent="Esta conta não possui permissão administrativa.";return;}
     $("#login").hidden=true;$("#app").hidden=false;$("#who").textContent=user.email||user.uid;
     try{const snap=await ref.get();if(snap.exists)state={...state,...snap.data()};render();
       ref.onSnapshot(s=>{if(s.exists){state={...state,...s.data()};render();}},e=>status("Erro Firestore: "+e.message));
