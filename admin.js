@@ -1,0 +1,32 @@
+(() => {
+  const cloud=window.dealerFirebase, $=s=>document.querySelector(s);
+  if(!cloud){$("#loginMsg").textContent="Firebase não inicializado.";return;}
+  const ref=cloud.db.collection("public").doc("game");
+  let state={vehicles:[],market:{trends:{}},settings:{dailySalesLimit:50}};
+  const status=m=>$("#status").textContent=m;
+  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function render(){
+    $("#vehicleRows").innerHTML=state.vehicles.map(v=>"<tr><td><b>"+esc(v.brand)+" "+esc(v.model)+"</b><br><small>"+esc(v.id)+"</small></td><td>"+esc(v.category||v.body)+"</td><td>R$ "+Number(v.price||0).toLocaleString("pt-BR")+"</td><td><button data-edit='"+esc(v.id)+"'>Editar</button><button class='ghost' data-delete='"+esc(v.id)+"'>Excluir</button></td></tr>").join("");
+    $("#marketRows").innerHTML=Object.entries(state.market?.trends||{}).map(([id,n])=>"<p><b>"+esc(id)+"</b>: "+(Number(n)*100).toFixed(1)+"%</p>").join("")||"<p>Nenhuma tendência personalizada.</p>";
+    $("#settingsForm").elements.dailySalesLimit.value=state.settings?.dailySalesLimit??50;
+  }
+  async function publish(patch){try{await ref.set({...patch,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("Alterações publicadas para todos os jogadores.");}catch(e){status("Falha ao publicar: "+e.message);}}
+  async function load(user){
+    $("#login").hidden=true;$("#app").hidden=false;$("#who").textContent=user.email||user.uid;
+    try{const snap=await ref.get();if(snap.exists)state={...state,...snap.data()};render();
+      ref.onSnapshot(s=>{if(s.exists){state={...state,...s.data()};render();}},e=>status("Erro Firestore: "+e.message));
+    }catch(e){status("Acesso negado ou erro Firestore: "+e.message);}
+  }
+  cloud.auth.onAuthStateChanged(async user=>{if(!user){$("#login").hidden=false;$("#app").hidden=true;return;}await user.getIdToken(true);load(user);});
+  $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);$("#loginMsg").textContent="Autenticando…";try{await cloud.auth.signInWithEmailAndPassword(f.get("email"),f.get("password"));}catch(err){$("#loginMsg").textContent="Falha no login: "+err.message;}});
+  $("#logout").onclick=()=>cloud.auth.signOut();
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["vehicles","market","settings"].forEach(id=>$("#"+id).hidden=id!==b.dataset.tab);});
+  $("#vehicleForm").addEventListener("submit",async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());["year","cv","price"].forEach(k=>v[k]=Number(v[k]));state.vehicles=state.vehicles.filter(x=>x.id!==v.id).concat(v);await publish({vehicles:state.vehicles});e.currentTarget.reset();render();});
+  $("#vehicleRows").addEventListener("click",async e=>{const id=e.target.dataset.edit||e.target.dataset.delete;if(!id)return;const v=state.vehicles.find(x=>x.id===id);if(!v)return;
+    if(e.target.dataset.edit!==undefined){Object.entries(v).forEach(([k,val])=>{if($("#vehicleForm").elements[k])$("#vehicleForm").elements[k].value=val;});$("#vehicleForm").scrollIntoView({behavior:"smooth"});return;}
+    if(confirm("Excluir "+v.brand+" "+v.model+" do catálogo global?")){state.vehicles=state.vehicles.filter(x=>x.id!==id);await publish({vehicles:state.vehicles});render();}
+  });
+  $("#seed").onclick=async()=>{if(!Array.isArray(window.CARS)||!confirm("Publicar catálogo local como catálogo global?"))return;state.vehicles=window.CARS.map(c=>({...c,category:c.category||(c.tag==="pass"?"Exclusivos":c.body==="SUV"?"SUVs":c.body==="Cupê"||c.body==="Conversível"?"Esportivos":"Populares")}));await publish({vehicles:state.vehicles});render();};
+  $("#marketForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),id=String(f.get("id")).trim(),trend=Number(f.get("trend"));if(!state.vehicles.some(v=>v.id===id))return status("ID de veículo não encontrado.");state.market=state.market||{trends:{}};state.market.trends={...(state.market.trends||{}),[id]:trend};await publish({market:state.market});e.currentTarget.reset();render();});
+  $("#settingsForm").addEventListener("submit",async e=>{e.preventDefault();state.settings={...state.settings,dailySalesLimit:Number(new FormData(e.currentTarget).get("dailySalesLimit"))};await publish({settings:state.settings});});
+})();

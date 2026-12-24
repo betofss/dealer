@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Substitua pelo UID do administrador criado em Firebase Authentication.
+    function isAdmin() { return signedIn() && request.auth.uid == "COLOQUE_AQUI_O_UID_ADMIN"; }
+    match /public/{docId} {
+      allow read: if docId == "game";
+      allow create, update, delete: if isAdmin();
+    }
+    match /players/{userId} {
+      allow read, create, update: if signedIn() && request.auth.uid == userId;
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
