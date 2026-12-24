@@ -25,11 +25,11 @@ service cloud.firestore {
       allow write: if false;
     }
     match /npcDealers/{dealerId} {
-      allow read: if true;
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
       allow write: if false;
     }
-    match /npcListings/{listingId} {
-      allow read: if true;
+    match /npcListings/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
     match /serverConfig/{configId} {
