@@ -1,45 +1,72 @@
-/* Global systems dashboard. Mutations are server-authoritative callable functions. */
+/* STRADALE solo systems: the player interacts only with game-controlled NPCs. */
 (() => {
- const cloud=window.dealerFirebase;if(!cloud||!firebase.functions)return;
+ const cloud=window.dealerFirebase;
+ if(!cloud||!firebase.functions)return;
  const db=cloud.db,api=firebase.app().functions('southamerica-east1');
- const $=s=>document.querySelector(s),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- const call=(n,d)=>api.httpsCallable(n)(d),user=()=>cloud.auth.currentUser;
- const mutate=async(n,d)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const result=await call(n,d);if(window.playerCloudReload)await window.playerCloudReload();return result;};
- let tab='home',busy=false;
+ const $=s=>document.querySelector(s);
+ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const money=n=>'R$ '+Number(n||0).toLocaleString('pt-BR');
+ const user=()=>cloud.auth.currentUser;
+ const call=(name,data)=>api.httpsCallable(name)(data);
+ const mutate=async(name,data)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const r=await call(name,data);if(window.playerCloudReload)await window.playerCloudReload();return r;};
  const eventOptions=[['sales-rush','Corrida de vendas'],['profit-hunt','Caça ao lucro'],['popular-cars','Ícones populares'],['luxury-deals','Negócios de luxo'],['npc-trader','Mercado aquecido'],['bank-saver','Reserva financeira'],['showroom','Vitrine de prestígio'],['branch-growth','Expansão comercial'],['repair-shop','Oficina em dia'],['npc-rival','Rivalidade de garagem']];
- const tabs=[['home','Visão geral'],['bank','Banco'],['business','Concessionária'],['collection','Colecionáveis'],['shop','Loja'],['npc','Mercado NPC'],['season','Temporada']];
- function nav(){const n=$('#nav');if(!n||$('#globalSystemsNav'))return;const b=document.createElement('button');b.id='globalSystemsNav';b.className='nav';b.textContent='🌐 Sistemas globais';b.onclick=open;n.append(b);}
- 
+ const tabs=[['home','Visão geral'],['npc','Concessionárias NPC'],['bank','Banco'],['business','Minha concessionária'],['collection','Colecionáveis'],['shop','Loja'],['season','Temporada']];
+ let tab='home',busy=false;
+ function nav(){const n=$('#nav');if(!n||$('#globalSystemsNav'))return;const b=document.createElement('button');b.id='globalSystemsNav';b.className='nav';b.textContent='🏁 Sistemas da garagem';b.onclick=open;n.append(b);}
  async function open(){if(!user()){document.querySelector('[data-a="account"]')?.click();return;}tab='home';await render();}
  async function render(){
-  nav();const main=$('#main');if(!main)return;
-  const uid=user().uid,s=window.S||{};
-  const [aa,au,co,cs,lo,np,se,ev,pf]=await Promise.all([
-   db.collection('alliances').limit(50).get(),db.collection('globalAuctions').where('status','==','open').limit(30).get(),
-   db.collection('playerContracts').where('buyerUid','==',uid).limit(20).get(),db.collection('playerContracts').where('sellerUid','==',uid).limit(20).get(),db.collection('bankLoans').doc(uid).get(),
-   db.collection('npcListings').doc('current').get(),db.collection('seasons').doc('current').get(),db.collection('public').doc('game').get(),db.collection('playerProfiles').doc(uid).get()
+  nav();const main=$('#main');if(!main||!user())return;
+  const uid=user().uid,state=window.S||{};
+  const [loan,npc,season,game,profile]=await Promise.all([
+   db.collection('bankLoans').doc(uid).get(),
+   db.collection('npcListings').doc('current').get(),
+   db.collection('seasons').doc(uid).get(),
+   db.collection('public').doc('game').get(),
+   db.collection('playerProfiles').doc(uid).get()
   ]);
-  const myAlliance=aa.docs.find(d=>(d.data().memberUids||[]).includes(uid));window.STRADALE_ALLIANCE_SALES_BONUS=Number(myAlliance?.data().research?.salesBonus)||0;window.STRADALE_ALLIANCE_DAILY_LIMIT=Number(myAlliance?.data().research?.dailyLimit)||0;const pendingApps=myAlliance&&myAlliance.data().ownerUid===uid?await db.collection('allianceApplications').where('ownerUid','==',uid).where('status','==','pending').limit(50).get():{docs:[]};
-  const money=n=>'R$ '+Number(n||0).toLocaleString('pt-BR');
+  const offers=npc.data()?.offers||[],stats=season.data()?.stats||{};
+  const points=Number(stats.sales||0)*10+Math.floor(Number(stats.profit||0)/1000)+Number(stats.events||0)+Number(stats.npc||0)*15;
   let body='';
-  if(tab==='home')body='<h2>Servidor global STRADALE</h2><p>Caixa: '+money(s.cash)+' · Estoque: '+(s.stock||[]).length+'</p><h3>Vitrine pública do perfil</h3>'+((pf.data()?.showcase||[]).map(x=>'<span class=\"badge\">'+esc(x.kind)+' · '+esc(x.id)+'</span> ').join('')||'Sua vitrine ainda está vazia.')+'<h3>Eventos ativos</h3>'+((ev.data()?.rotatingEvents||[]).map(x=>'<p>'+esc(x.title)+' — '+esc(x.description)+' · seu progresso: '+Number(x.progressByUid?.[uid]||0)+'/'+Number(x.goal||1)+'</p>').join('')||'Aguardando rotação de eventos.');
-  if(tab==='bank')body='<h2>Banco</h2><p>Saldo devedor: '+money(lo.data()?.balance)+'</p><form id="sysLoan"><input name="amount" type="number" placeholder="Valor do empréstimo"><button>Solicitar</button></form><form id="sysRepay"><input name="amount" type="number" placeholder="Valor para pagar"><button>Amortizar</button></form><form id="sysInvest"><input name="amount" type="number" placeholder="Investimento"><select name="risk"><option value="conservative">Conservador · 2–4%</option><option value="balanced" selected>Equilibrado · risco moderado</option><option value="aggressive">Agressivo · maior risco</option></select><button>Investir por 7 dias</button></form>';
-  if(tab==='business')body='<h2>Concessionária</h2><p>Expanda filiais, especializações, equipe e marketing.</p>'+[['branch',250000,'Nova filial'],['specialization',100000,'Especialização'],['employee',50000,'Funcionário'],['marketing',75000,'Marketing']].map(x=>'<button data-op="upgrade" data-kind="'+x[0]+'" data-cost="'+x[1]+'">'+x[2]+' · '+money(x[1])+'</button>').join(' ');
-  if(tab==='collection')body='<h2>Colecionáveis</h2>'+[['property','imovel-01',500000,'Imóvel'],['yacht','iate-01',1500000,'Iate'],['jet','jato-01',5000000,'Jato'],['personalCar','carro-pessoal-01',250000,'Carro pessoal']].map(x=>'<button data-op="collect" data-kind="'+x[0]+'" data-id="'+x[1]+'" data-price="'+x[2]+'">'+x[3]+' · '+money(x[2])+'</button>').join(' ');
-  if(tab==='shop')body='<h2>Loja</h2>'+[['pistons','cash',1000,'10 pistões'],['fragments','cash',5000,'1 fragmento'],['boost','pist',20,'Boost'],['repair','frags',2,'Kit reparo'],['crate','cash',25000,'Caixa']].map(x=>'<button data-op="shop" data-item="'+x[0]+'" data-currency="'+x[1]+'" data-price="'+x[2]+'">'+x[3]+' · '+x[2]+' '+x[1]+'</button>').join(' ');
-  if(tab==='npc')body='<h2>Mercado NPC</h2><form id=\"sysNpcSell\"><select name=\"vehicleUid\"><option value=\"\">Vender veículo do estoque</option>'+((s.stock||[]).map(x=>'<option value=\"'+x.uid+'\">'+esc(x.id)+'</option>').join(''))+'</select><button>Vender ao NPC por 75% do valor-base</button></form>'+((np.data()?.offers||[]).map(x=>'<p>'+esc(x.vehicleName)+' · '+money(x.price)+' <button data-op="npc" data-id="'+esc(x.id)+'">Comprar</button></p>').join('')||'NPCs preparando ofertas.');
-  if(tab==='season'){const stats=se.data()?.stats||{},points=Number(stats.sales||0)*10+Math.floor(Number(stats.profit||0)/1000)+Number(stats.events||0)+Number(stats.npc||0)*15;body='<h2>Sua temporada</h2><p>'+(se.data()?.status||'Temporada ativa')+' · '+points+' pontos</p><p>Vendas: '+Number(stats.sales||0)+' · Lucro: '+money(stats.profit)+' · Negócios com NPCs: '+Number(stats.npc||0)+'</p><h3>Rivais controlados pelo jogo</h3>'+[['Nina Motors',420],['Turbo Léo',310],['Garagem Sul',220]].map(([n,p])=>'<p>'+n+' · '+p+' pontos</p>').join('')+'<p class="muted">Os rivais são NPCs. Sua classificação e recompensas dependem apenas do seu progresso.</p>';if(uid==='x30qwCumZybB9E2C2T2MocohrOA2')body+='<h3>Administrador · rotação de eventos</h3><p>Selecione os dez eventos que serão alternados a cada dez minutos.</p>'+eventOptions.map(x=>'<label><input type=\"checkbox\" name=\"globalEvent\" value=\"'+x[0]+'\"> '+x[1]+'</label>').join(' ')+'<button data-op=\"save-events\">Salvar os dez eventos</button>';}
-  main.innerHTML='<h1>Sistemas globais</h1><div class="market-tabs">'+tabs.map(([id,label])=>'<button data-tab="'+id+'" class="'+(id===tab?'active':'')+'">'+label+'</button>').join('')+'</div><section class="card" style="padding:22px">'+body+'</section><p id="sysStatus" class="muted"></p>';
+  if(tab==='home')body='<h2>Sua garagem, seu ritmo</h2><p>Caixa: '+money(state.cash)+' · Veículos em estoque: '+(state.stock||[]).length+'</p><p>Negocie com concessionárias controladas pelo jogo, expanda seu negócio e dispute temporadas contra rivais NPC.</p><h3>Eventos ativos</h3>'+((game.data()?.rotatingEvents||[]).map(e=>'<article class="card"><b>'+esc(e.title)+'</b><p>'+esc(e.description)+'</p><p>Seu progresso: '+Number(e.progressByUid?.[uid]||0)+'/'+Number(e.goal||1)+'</p></article>').join('')||'Os próximos desafios estão sendo preparados.')+'<h3>Sua vitrine</h3>'+((profile.data()?.showcase||[]).map(x=>'<span class="badge">'+esc(x.kind)+' · '+esc(x.id)+'</span> ').join('')||'Adquira colecionáveis para exibir no perfil.');
+  if(tab==='npc')body='<h2>Concessionárias controladas pelo jogo</h2><p>Compre ofertas ou venda seus veículos a uma das garagens NPC. Nenhum outro jogador é necessário.</p><div class="grid">'+offers.map(x=>'<article class="card"><b>'+esc(x.vehicleName)+'</b><p>'+money(x.price)+'</p><p>'+esc(x.seller||'Concessionária NPC')+'</p><button data-op="npc-buy" data-id="'+esc(x.id)+'">Comprar veículo</button></article>').join('')+'</div><form id="sysNpcSell"><label>Seu veículo<select name="vehicleUid" required><option value="">Selecione do estoque</option>'+(state.stock||[]).map(x=>'<option value="'+x.uid+'">'+esc(x.id)+' · '+money(x.cost)+'</option>').join('')+'</select></label><label>Comprador NPC<select name="dealerId">'+['Nina Motors','Turbo Léo','Garagem Sul','Dudu V8','Lia Garage','Box 44','Rota Premium','Pátio Central'].map((n,i)=>'<option value="npc-'+i+'">'+n+'</option>').join('')+'</select></label><button>Receber oferta de compra NPC</button></form>';
+  if(tab==='bank')body='<h2>Banco</h2><p>Saldo devedor: '+money(loan.data()?.balance)+' · Situação: '+esc(loan.data()?.status||'Sem empréstimo ativo')+'</p><form id="sysLoan"><input name="amount" type="number" min="1" placeholder="Valor do empréstimo" required><button>Solicitar empréstimo</button></form><form id="sysRepay"><input name="amount" type="number" min="1" placeholder="Valor para amortizar" required><button>Amortizar dívida</button></form><form id="sysInvest"><input name="amount" type="number" min="1" placeholder="Valor do investimento" required><select name="risk"><option value="conservative">Conservador · menor risco</option><option value="balanced" selected>Equilibrado</option><option value="aggressive">Agressivo · maior risco e chance de perda</option></select><button>Investir por 7 dias</button></form>';
+  if(tab==='business')body='<h2>Sua concessionária</h2><p>Invista no crescimento da sua própria operação.</p>'+[['branch',250000,'Abrir filial'],['specialization',100000,'Nova especialização'],['employee',50000,'Contratar funcionário'],['marketing',75000,'Campanha de marketing']].map(x=>'<button data-op="upgrade" data-kind="'+x[0]+'">'+x[2]+' · '+money(x[1])+'</button>').join(' ');
+  if(tab==='collection')body='<h2>Colecionáveis e patrimônio</h2>'+[['property','apartment-01',500000,'Imóvel'],['yacht','yacht-01',1500000,'Iate'],['jet','jet-01',5000000,'Jato'],['personalCar','personal-car-01',250000,'Carro pessoal']].map(x=>'<button data-op="collect" data-kind="'+x[0]+'" data-id="'+x[1]+'">Comprar '+x[3]+' · '+money(x[2])+'</button>').join(' ');
+  if(tab==='shop')body='<h2>Loja da garagem</h2>'+[['pistons','cash',1000,'10 pistões'],['fragments','cash',5000,'1 fragmento'],['boost','pist',20,'Boost'],['repair','frags',2,'Kit de reparo'],['crate','cash',25000,'Caixa surpresa']].map(x=>'<button data-op="shop" data-item="'+x[0]+'" data-currency="'+x[1]+'" data-price="'+x[2]+'">'+x[3]+' · '+x[2]+' '+x[1]+'</button>').join(' ');
+  if(tab==='season')body='<h2>Sua temporada</h2><p>'+esc(season.data()?.status||'Temporada ativa')+' · <b>'+points+' pontos</b></p><p>Vendas: '+Number(stats.sales||0)+' · Lucro: '+money(stats.profit)+' · Negócios com NPCs: '+Number(stats.npc||0)+'</p><h3>Rivais NPC</h3>'+[['Nina Motors',420],['Turbo Léo',310],['Garagem Sul',220]].map(([n,p])=>'<p>'+n+' · '+p+' pontos</p>').join('')+'<p class="muted">Os rivais são personagens do jogo. Sua recompensa é calculada pelo seu próprio desempenho, sem ranking de outros jogadores.</p>';
+  if(tab==='season'&&uid==='x30qwCumZybB9E2C2T2MocohrOA2')body+='<h3>Administração de eventos</h3><p>Escolha os dez desafios que serão alternados a cada dez minutos.</p>'+eventOptions.map(x=>'<label><input type="checkbox" name="globalEvent" value="'+x[0]+'"> '+x[1]+'</label>').join(' ')+'<button data-op="save-events">Salvar seleção de eventos</button>';
+  main.innerHTML='<h1>Sistemas da garagem</h1><div class="market-tabs">'+tabs.map(([id,label])=>'<button data-tab="'+id+'" class="'+(id===tab?'active':'')+'">'+label+'</button>').join('')+'</div><section class="card" style="padding:22px">'+body+'</section><p id="sysStatus" class="muted"></p>';
  }
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-tab],[data-op]');if(!b)return;
-  if(b.dataset.tab){tab=b.dataset.tab;await render();return;}if(busy)return;busy=true;
-  try{const op=b.dataset.op,id=b.dataset.id;if(op==='apply')await call('applyAlliance',{allianceId:id});if(op==='donate')await call('contributeAlliance',{kind:'donate',amount:10000});if(op==='research')await call('contributeAlliance',{kind:'research',amount:25000});if(op==='mission')await call('contributeAllianceMission',{});if(op==='approve'||op==='reject')await call('decideAllianceApplication',{applicationId:id,decision:op});if(op==='save-events'){const ids=[...document.querySelectorAll('input[name=\"globalEvent\"]:checked')].map(x=>x.value);await call('adminSelectEvents',{eventIds:ids});}if(op==='upgrade')await call('upgradeDealership',{kind:b.dataset.kind,cost:Number(b.dataset.cost)});if(op==='collect')await call('buyCollectible',{kind:b.dataset.kind,itemId:id,price:Number(b.dataset.price),currency:'cash'});if(op==='shop')await call('buyShopItem',{item:b.dataset.item,currency:b.dataset.currency,price:Number(b.dataset.price),quantity:1});if(op==='npc')await call('buyNpcVehicle',{listingId:id});const eventKind={upgrade:'upgrade',collect:'collectible',npc:'npc'}[op];if(eventKind)await call('recordSeasonActivity',{kind:eventKind,amount:1});await render();}catch(x){$('#sysStatus').textContent=x.message||'Falha.';}finally{busy=false;}
+  if(b.dataset.tab){tab=b.dataset.tab;await render();return;}
+  if(busy)return;busy=true;
+  try{
+   const op=b.dataset.op,id=b.dataset.id;
+   if(op==='npc-buy'){await mutate('buyNpcVehicle',{listingId:id});await call('recordSeasonActivity',{kind:'npc',amount:1});}
+   if(op==='upgrade'){await mutate('upgradeDealership',{kind:b.dataset.kind});await call('recordSeasonActivity',{kind:'upgrade',amount:1});}
+   if(op==='collect'){await mutate('buyCollectible',{kind:b.dataset.kind,itemId:id,currency:'cash'});await call('recordSeasonActivity',{kind:'collectible',amount:1});}
+   if(op==='shop')await mutate('buyShopItem',{item:b.dataset.item,currency:b.dataset.currency,price:Number(b.dataset.price),quantity:1});
+   if(op==='save-events'){const ids=[...document.querySelectorAll('input[name="globalEvent"]:checked')].map(x=>x.value);await call('adminSelectEvents',{eventIds:ids});}
+   await render();
+  }catch(err){const status=$('#sysStatus');if(status)status.textContent=err.message||'Não foi possível concluir a operação.';}
+  finally{busy=false;}
  });
  document.addEventListener('submit',async e=>{
-  const f=e.target;if(!['sysLoan','sysRepay','sysInvest','sysNpcSell'].includes(f.id))return;e.preventDefault();if(busy)return;busy=true;
-  try{const v=new FormData(f);if(f.id==='sysLoan')await call('requestBankLoan',{amount:Number(v.get('amount'))});if(f.id==='sysRepay')await call('repayBankLoan',{amount:Number(v.get('amount'))});if(f.id==='sysInvest')await call('investBank',{amount:Number(v.get('amount'))});if(f.id==='sysNpcSell')await call('sellNpcVehicle',{vehicleUid:Number(v.get('vehicleUid'))});const eventKind={sysLoan:'bank',sysRepay:'bank',sysInvest:'bank',sysNpcSell:'npc'}[f.id];if(eventKind)await call('recordSeasonActivity',{kind:eventKind,amount:1});await render();}catch(x){$('#sysStatus').textContent=x.message||'Falha.';}finally{busy=false;}
+  const f=e.target;if(!['sysLoan','sysRepay','sysInvest','sysNpcSell'].includes(f.id))return;
+  e.preventDefault();if(busy)return;busy=true;
+  try{
+   const v=new FormData(f);
+   if(f.id==='sysLoan')await mutate('requestBankLoan',{amount:Number(v.get('amount'))});
+   if(f.id==='sysRepay')await mutate('repayBankLoan',{amount:Number(v.get('amount'))});
+   if(f.id==='sysInvest')await mutate('investBank',{amount:Number(v.get('amount')),risk:v.get('risk')});
+   if(f.id==='sysNpcSell'){await mutate('sellNpcVehicle',{vehicleUid:Number(v.get('vehicleUid')),dealerId:v.get('dealerId')});await call('recordSeasonActivity',{kind:'npc',amount:1});}
+   if(f.id!=='sysNpcSell')await call('recordSeasonActivity',{kind:'bank',amount:1});
+   await render();
+  }catch(err){const status=$('#sysStatus');if(status)status.textContent=err.message||'Não foi possível concluir a operação.';}
+  finally{busy=false;}
  });
- 
- const old=window.render;if(typeof old==='function')window.render=function(){old();nav();};cloud.auth.onAuthStateChanged(()=>{nav();});window.STRADALE_RECORD_SEASON_ACTIVITY=(kind,amount)=>{if(user())call('recordSeasonActivity',{kind,amount}).catch(e=>console.warn('Pontuação de temporada indisponível:',e));};window.STRADALE_GLOBAL_SYSTEMS={open};
+ const old=window.render;if(typeof old==='function')window.render=function(){old();nav();};
+ cloud.auth.onAuthStateChanged(nav);window.STRADALE_RECORD_SEASON_ACTIVITY=(kind,amount)=>{if(user())call('recordSeasonActivity',{kind,amount}).catch(e=>console.warn('Pontuação da temporada indisponível:',e));};
+ window.STRADALE_GLOBAL_SYSTEMS={open};
 })();
