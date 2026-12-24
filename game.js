@@ -55,7 +55,7 @@ function makeClient() {
     const cars = CARS.filter(c => available(c) && price(c) <= Math.max(60000, S.cash * 1.2));
     target = pick(cars);
   }
-  const p = price(target), risk = pick([0,0,0,10,25,50]), special = Math.random() < .2;
+  const p = price(target), risk = pick([0,0,0,10,25,50]), special = Math.random() < Math.min(.4,.2 + S.staff.filter(x=>x.role==='Vendedor').length*.05);
   const mood = pick([[.99,'Pechincheiro'],[1.06,'Na média'],[1.13,'Acima do mercado']]);
   return {
     name:pick(NAMES), special, risk, target:target.id, mood:mood[0] + risk / 1000 + (special ? .04 : 0), label:mood[1],
@@ -160,7 +160,7 @@ const views = {
       }).join('') + '</div>';
   },
   funcionarios() {
-    const roles = [{id:'seller',name:'Vendedor',wage:220,desc:'Melhora a geração de oportunidades e o atendimento.'},{id:'detailer',name:'Especialista em estética',wage:160,desc:'Valoriza a apresentação dos veículos do estoque.'},{id:'manager',name:'Gerente',wage:300,desc:'Reduz custos operacionais da concessionária.'}];
+    const roles = [{id:'seller',name:'Vendedor',wage:220,desc:'Aumenta a chance de receber clientes especiais.'},{id:'detailer',name:'Especialista em estética',wage:160,desc:'Melhora o valor de venda rápida dos veículos.'},{id:'manager',name:'Gerente',wage:300,desc:'Reduz em 5% as contas fixas por ciclo (até 20%).'}];
     return '<div class="row between"><div><h1>Funcionários</h1><p>Monte sua equipe. Salários são debitados a cada ciclo de 24 horas.</p></div><span class="badge ok">'+S.staff.length+'/4 contratados</span></div><div class="staff-grid">'+roles.map(r=>'<article class="card staff-card"><div class="staff-icon">'+(r.id==='seller'?'🤝':r.id==='detailer'?'✨':'📋')+'</div><h2>'+r.name+'</h2><p>'+r.desc+'</p><div class="staff-wage">'+money(r.wage)+' <small>/ ciclo</small></div>'+btn('hire','Contratar · '+money(2500),r.id,'primary wide',S.staff.length>=4||S.cash<2500)+'</article>').join('')+'</div><h2 style="margin-top:28px">Sua equipe</h2><div class="staff-list">'+(S.staff.map((x,i)=>'<div class="item"><span><b>'+esc(x.name)+'</b><br><small>'+esc(x.role)+' · salário '+money(x.wage)+'/ciclo</small></span>'+btn('fire','Demitir',i,'','')+'</div>').join('')||'<p class="muted">Você ainda não contratou ninguém.</p>')+'</div>';
   },
   contas() {
@@ -319,7 +319,7 @@ function rollover() {
   let changed = false;
   const today=dateKey();
   if(S.lastBillDay!==today){
-    const bills=1524, payroll=(S.staff||[]).reduce((n,x)=>n+(Number(x.wage)||0),0), total=bills+payroll;
+    const managers=(S.staff||[]).filter(x=>x.role==='Gerente').length, bills=Math.round(1524*(1-Math.min(.2,managers*.05))), payroll=(S.staff||[]).reduce((n,x)=>n+(Number(x.wage)||0),0), total=bills+payroll;
     S.cash-=total; S.lastBillDay=today; S.billHistory=[{day:today,bills,payroll,total},...(S.billHistory||[])].slice(0,14);
     toast('🧾 Contas do ciclo pagas: '+money(total)); changed=true;
   }
@@ -362,7 +362,7 @@ const act = {
     save(); drawNegotiation();
   },
   counter() { finishNegotiation(N.counter); },
-  quick(v) { const x = S.stock.find(i => i.uid === +v); if (!x) return; const p = round(price(byId(x.id)) * .92); if (sell(x.uid,p,0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); } },
+  quick(v) { const x = S.stock.find(i => i.uid === +v); if (!x) return; const margin=S.staff.some(s=>s.role==='Especialista em estética')?.95:.92, p = round(price(byId(x.id)) * margin); if (sell(x.uid,p,0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); } },
   theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
   newchat() {
     if (!S.stock.length) return toast('Compre um carro primeiro.');
