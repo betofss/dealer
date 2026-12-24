@@ -68,7 +68,12 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const seasonBoard=await invoke('getSoloSeasonBoard',player.idToken,{});
  assert.ok(Array.isArray(seasonBoard.npcRanking));
  assert.ok(seasonBoard.npcRanking.some(x=>x.isPlayer));
- await db.collection('seasons').doc(uid).update({status:'completed'});
+ await invoke('recordSeasonActivity',player.idToken,{kind:'profit',amount:100000});
+ await db.collection('seasons').doc(uid).update({endsAt:Date.now()-1});
+ const settlement=await invoke('settleSoloSeasonNow',player.idToken,{});
+ assert.equal(settlement.settled,true);
+ assert.ok(settlement.reward>=100000);
+ assert.equal((await db.collection('seasons').doc(uid).get()).data().status,'completed');
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:1});
  assert.equal((await db.collection('seasons').doc(uid).get()).data().stats.sales,1);
 
@@ -109,7 +114,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,5);
- assert.equal(season.stats.events,100);
+ assert.equal(season.stats.events,240);
  assert.equal((await db.collection('seasons').doc('current').get()).exists,false);
  console.log('STRADALE full solo QA: one player, NPC factions/treasury/research/missions, auction reservations, NPC contracts, ranking/events, NPC trade, bank, dealership, collectibles and shop passed.');
  process.exit(0);
