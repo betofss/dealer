@@ -16,6 +16,9 @@ async function seed(uid,cash,stock=[]){await db.collection('players').doc(uid).s
  await seed(a.localId,1500000,[{uid:1,id:'civic',cost:100000},{uid:2,id:'corolla',cost:150000}]);
  await seed(b.localId,500000,[]);await seed(c.localId,1000000,[]);
  await db.collection('public').doc('game').set({rotatingEvents:[{id:'sales-rush-qa',kind:'sales',goal:5,points:100,progressByUid:{},completedBy:[]}],vehicles:[]},{merge:true});
+ // Browser-authenticated clients cannot write multiplayer collections directly.
+ const directWrite=await fetch('http://127.0.0.1:8080/v1/projects/'+PROJECT+'/databases/(default)/documents/alliances?documentId=client-forbidden',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+b.idToken},body:JSON.stringify({fields:{name:{stringValue:'forged'}}})});
+ assert.equal(directWrite.status,403);
  // Alliance creation, application, leader approval, treasury research and exclusive mission reward.
  const alliance=await invoke('createAlliance',a.idToken,{name:'QA Motors',description:'Teste integrado'});
  await invoke('applyAlliance',b.idToken,{allianceId:alliance.id});
