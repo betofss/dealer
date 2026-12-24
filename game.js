@@ -120,7 +120,7 @@ function closeModal() { $('#modal').innerHTML = ''; N = null; crate = null; }
 function shell() {
   const link = (id, text, n = '') => `<button class="nav ${page === id ? 'on' : ''}" data-a="go" data-v="${id}">${text}${n ? `<i>${n}</i>` : ''}</button>`;
   $('#nav').innerHTML = `<div class="logo"><span>G</span>GARAGEM 44</div>
-    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('garagem','🏠 Garagem',S.stock.length)}${link('loja','🛍️ Loja')}
+    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Garagem',S.stock.length)}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
@@ -146,6 +146,17 @@ const views = {
     return `<h1>Mercado</h1><div class="category-strip">${['Todas',...categories].map(c => `<button data-a="category" data-v="${c === 'Todas' ? '' : c}" class="category-chip ${filter.category === (c === 'Todas' ? '' : c) ? 'selected' : ''}">${c}</button>`).join('')}</div><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
       <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
       <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
+  },
+  carpass() {
+    const premium = CARS.filter(c => c.tag === 'pass' || c.tag === 'frag' || c.category === 'CarPass');
+    return '<section class="pass-hero"><small>STRADALE / EXPERIÊNCIA EXCLUSIVA</small><h1>CarPass</h1><p>Ícones automotivos, séries especiais e máquinas extraordinárias. Uma coleção para quem não aceita o comum.</p><div class="pass-pills"><span>🏁 Superesportivos</span><span>💎 Edições raras</span><span>⚡ Alta performance</span></div></section>' +
+      '<div class="pass-toolbar"><div><small>COLEÇÃO PREMIUM</small><h2>' + premium.length + ' veículos exclusivos</h2></div><span class="badge vip-badge">' + (S.pass ? 'CARPASS ATIVO' : 'ACESSO RESTRITO') + '</span></div><div class="pass-grid">' +
+      premium.map(c => {
+        const label = c.tag === 'frag' ? '💜 Resgatar · ' + S.frags + '/6 fragmentos' : (S.pass ? 'Adicionar ao estoque' : 'Desbloquear CarPass');
+        const action = c.tag === 'frag' ? 'buy' : (S.pass ? 'buy' : 'pass');
+        const disabled = c.tag === 'frag' && S.frags < 6;
+        return '<article class="pass-card">' + photo(c) + '<div class="pass-card-body"><div class="pass-kicker">' + esc(c.brand) + ' · ' + c.year + '</div><h2>' + esc(c.model) + '</h2><div class="pass-specs"><span><b>' + number(c.cv,0) + ' cv</b><small>POTÊNCIA</small></span><span><b>' + esc(c.body) + '</b><small>CARROCERIA</small></span><span><b>' + money(price(c)) + '</b><small>VALOR NO JOGO</small></span></div><div class="pass-price">' + money(price(c)) + '</div>' + btn(action,label,c.id,'pass-buy',disabled) + '</div><span class="pass-rarity">' + (c.tag === 'frag' ? 'EDIÇÃO MÍTICA' : 'CARPASS EXCLUSIVE') + '</span></article>';
+      }).join('') + '</div>';
   },
   garagem() {
     return `<div class="row between"><h1>Garagem</h1><div class="row">${Object.entries(THEMES).map(([id,t]) => btn('theme',`${t[2] && !S.club ? '🔒 ' : ''}${t[0]}`,id,S.theme === id ? 'primary' : '')).join('')}</div></div>
