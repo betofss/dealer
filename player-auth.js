@@ -14,6 +14,7 @@
     saveTimer=setTimeout(async()=>{
       try{
         await cloud.db.collection('players').doc(user.uid).set({
+          email:user.email||null,
           state:latestState,
           updatedAt:firebase.firestore.FieldValue.serverTimestamp()
         },{merge:true});
@@ -36,7 +37,7 @@
         const status=document.querySelector('#playerAuthStatus');
         if(status)status.textContent='Progresso da nuvem carregado.';
       }else{
-        await ref.set({state:window.S,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+        await ref.set({email:user.email||null,state:window.S,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
       }
     }catch(e){console.warn('Falha ao carregar progresso da conta.',e);}
     loading=false;
