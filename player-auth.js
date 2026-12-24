@@ -4,6 +4,8 @@
   if(!cloud)return;
   let saveTimer=null, latestState=null, loading=false;
   window.PLAYER_USER=null;
+  window.HAS_GUEST_BACKUP=false;
+  window.restoreGuestProgress=()=>{try{const raw=localStorage.getItem('stradale-guest-backup');if(!raw)return false;window.S={...window.S,...JSON.parse(raw)};localStorage.removeItem('stradale-guest-backup');window.HAS_GUEST_BACKUP=false;if(typeof window.render==='function')window.render();return true;}catch(e){console.warn('Falha ao restaurar o progresso visitante.',e);return false;}};
   window.playerCloudSave=(state)=>{
     latestState=state;
     const user=window.PLAYER_USER;
@@ -29,6 +31,7 @@
     try{
       const ref=cloud.db.collection('players').doc(user.uid),snap=await ref.get();
       if(snap.exists&&snap.data().state){
+        try{const local=localStorage.getItem('garagem44-v1');if(local){localStorage.setItem('stradale-guest-backup',JSON.stringify(window.S));window.HAS_GUEST_BACKUP=true;}}catch(e){}
         window.S={...window.S,...snap.data().state};
         const status=document.querySelector('#playerAuthStatus');
         if(status)status.textContent='Progresso da nuvem carregado.';
