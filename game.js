@@ -37,7 +37,7 @@ const fresh = () => ({
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
-let page = 'vendas', filter = { q:'', body:'', sort:'price' }, N = null, chatId = null, crate = null;
+let page = 'vendas', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
 
 /* ---------- Economia ---------- */
@@ -98,8 +98,11 @@ function sell(uid, value, risk, special, boosted) {
 
 /* ---------- Componentes ---------- */
 function photo(c) {
-  const f = encodeURIComponent(c.file), root = 'https://en.wikipedia.org/wiki/';
-  return `<div class="photo">🚗<img loading="lazy" draggable="false" src="${root}Special:FilePath/${f}?width=500" alt="${name(c)}" onerror="this.remove()"><a href="${root}File:${f}" target="_blank" rel="noopener">Foto e licença</a></div>`;
+  const raw = c.imageUrl || c.image || c.file || '';
+  const direct = /^https?:\\/\\//i.test(raw);
+  const src = direct ? raw : 'https://en.wikipedia.org/wiki/Special:FilePath/' + encodeURIComponent(raw) + '?width=700';
+  const credit = direct ? raw : 'https://en.wikipedia.org/wiki/File:' + encodeURIComponent(raw);
+  return `<div class="photo">🚗<img loading="lazy" referrerpolicy="no-referrer" draggable="false" src="${esc(src)}" alt="${esc(name(c))}" onerror="this.style.display='none'"><a href="${esc(credit)}" target="_blank" rel="noopener">Foto e licença</a></div>`;
 }
 function trend(c) {
   const d = price(c) - c.price;
@@ -139,8 +142,8 @@ const views = {
       <div class="row between" style="margin-top:18px">${btn('dismiss','← Dispensar')}<small>Arraste ou use as setas</small>${btn('accept','Aceitar →','','primary')}</div></div>`;
   },
   mercado() {
-    const bodies = [...new Set(CARS.map(c => c.body))];
-    return `<h1>Mercado</h1><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
+    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = ['Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos'];
+    return `<h1>Mercado</h1><div class="category-strip">${['Todas',...categories].map(c => `<button data-a="category" data-v="${c === 'Todas' ? '' : c}" class="category-chip ${filter.category === (c === 'Todas' ? '' : c) ? 'selected' : ''}">${c}</button>`).join('')}</div><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
       <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
       <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
   },
@@ -185,7 +188,7 @@ const views = {
   config() { return `<h1>Configurações</h1><p>O progresso fica salvo somente neste navegador.</p>${btn('reset','Apagar progresso')}`; }
 };
 function marketCards() {
-  const list = CARS.filter(c => name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body));
+  const list = CARS.filter(c => name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.tag === 'pass' || c.tag === 'frag' ? 'Exclusivos' : c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
   const order = { price:(a,b) => price(a) - price(b), cv:(a,b) => b.cv - a.cv, deal:(a,b) => (S.trends[a.id] || 0) - (S.trends[b.id] || 0), fav:(a,b) => S.fav.includes(b.id) - S.fav.includes(a.id) };
   return list.sort(order[filter.sort]).map(c => {
     let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
