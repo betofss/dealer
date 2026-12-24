@@ -19,6 +19,9 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('refreshNpcMarket',player.idToken,{});
  await invoke('refreshSoloEvents',player.idToken,{});
  await invoke('refreshSoloFactions',player.idToken,{});
+ assert.equal((await db.collection('npcListings').doc('current').get()).exists,false);
+ assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).exists,false);
+ assert.equal((await db.collection('soloAuctions').doc('active').get()).exists,false);
  const faction=(await db.collection('npcFactions').doc(uid+'_liga-premium').get()).data();
  assert.equal(faction.name,'Liga Premium');
  await invoke('joinNpcFaction',player.idToken,{factionId:'liga-premium'});
