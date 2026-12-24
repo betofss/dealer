@@ -1,0 +1,8 @@
+{
+  "name": "stradale-functions",
+  "private": true,
+  "engines": { "node": "20" },
+  "main": "index.js",
+  "scripts": { "test": "node --test", "lint": "node --check index.js && node --check domain.js" },
+  "dependencies": { "firebase-admin": "^13.0.2", "firebase-functions": "^6.3.2" }
+}
