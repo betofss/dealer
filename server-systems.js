@@ -16,7 +16,7 @@
  async function open(){if(!user()){document.querySelector('[data-a="account"]')?.click();return;}tab='home';await render();}
  async function render(){
   nav();const main=$('#main');if(!main||!user())return;
-  const uid=user().uid,state=window.S||{};
+  const uid=user().uid,state=window.S||{};\n  if(tab==='factions'&&(await db.collection('npcFactions').limit(1).get()).empty)await call('refreshSoloFactions',{});\n  if(tab==='auctions'&&(await db.collection('soloAuctions').doc('active').get()).exists===false){await call('refreshNpcMarket',{});await call('refreshNpcAuctions',{});}
   const [loan,npcInitial,season,gameInitial,profile]=await Promise.all([
    db.collection('bankLoans').doc(uid).get(),
    db.collection('npcListings').doc('current').get(),
@@ -40,7 +40,7 @@
   if(tab==='collection')body='<h2>Colecionáveis e patrimônio</h2>'+[['property','apartment-01',500000,'Imóvel'],['yacht','yacht-01',1500000,'Iate'],['jet','jet-01',5000000,'Jato'],['personalCar','personal-car-01',250000,'Carro pessoal']].map(x=>'<button data-op="collect" data-kind="'+x[0]+'" data-id="'+x[1]+'">Comprar '+x[3]+' · '+money(x[2])+'</button>').join(' ');
   if(tab==='shop')body='<h2>Loja da garagem</h2>'+[['pistons','cash',1000,'10 pistões'],['fragments','cash',5000,'1 fragmento'],['boost','pist',20,'Boost'],['repair','frags',2,'Kit de reparo'],['crate','cash',25000,'Caixa surpresa']].map(x=>'<button data-op="shop" data-item="'+x[0]+'" data-currency="'+x[1]+'" data-price="'+x[2]+'">'+x[3]+' · '+x[2]+' '+x[1]+'</button>').join(' ');
   if(tab==='season')body='<h2>Sua temporada</h2><p>'+esc(season.data()?.status||'Temporada ativa')+' · <b>'+points+' pontos</b></p><p>Vendas: '+Number(stats.sales||0)+' · Lucro: '+money(stats.profit)+' · Negócios com NPCs: '+Number(stats.npc||0)+'</p><h3>Rivais NPC</h3>'+[['Nina Motors',420],['Turbo Léo',310],['Garagem Sul',220]].map(([n,p])=>'<p>'+n+' · '+p+' pontos</p>').join('')+'<p class="muted">Os rivais são personagens do jogo. Sua recompensa é calculada pelo seu próprio desempenho, sem ranking de outros jogadores.</p>';
-  if(tab==='season'&&uid==='x30qwCumZybB9E2C2T2MocohrOA2')body+='<h3>Administração de eventos</h3><p>Escolha os dez desafios que serão alternados a cada dez minutos.</p>'+eventOptions.map(x=>'<label><input type="checkbox" name="globalEvent" value="'+x[0]+'"> '+x[1]+'</label>').join(' ')+'<button data-op="save-events">Salvar seleção de eventos</button>';
+  if(tab==='season'&&uid==='x30qwCumZybB9E2C2T2MocohrOA2')body+='<h3>Administração de eventos</h3><p>Escolha de um a dez desafios para a rotação de dez minutos.</p>'+eventOptions.map(x=>'<label><input type="checkbox" name="globalEvent" value="'+x[0]+'"> '+x[1]+'</label>').join(' ')+'<button data-op="save-events">Salvar seleção de eventos</button>';
   main.innerHTML='<h1>Sistemas da garagem</h1><div class="market-tabs">'+tabs.map(([id,label])=>'<button data-tab="'+id+'" class="'+(id===tab?'active':'')+'">'+label+'</button>').join('')+'</div><section class="card" style="padding:22px">'+body+'</section><p id="sysStatus" class="muted"></p>';
  }
  document.addEventListener('click',async e=>{
