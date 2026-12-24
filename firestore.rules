@@ -97,6 +97,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Histórico de compras virtuais: somente o proprietário pode consultar; gravação exclusiva do servidor.
+    match /purchaseLedger/{uid}/entries/{entryId} {
+      allow get, list: if owns(uid);
+      allow create, update, delete: if false;
+    }
+
     // Negar explicitamente tudo que não estiver listado acima.
     match /{document=**} {
       allow read, write: if false;
