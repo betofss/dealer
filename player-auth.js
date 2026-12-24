@@ -116,14 +116,13 @@
  cloud.auth.onAuthStateChanged(user=>{
   clearTimeout(saveTimer);if(unsubscribePlayer){unsubscribePlayer();unsubscribePlayer=null;}
   pendingState=null;cloudRevision=0;cloudConflict=false;
-  if(!user){
-   activeUid=null;window.PLAYER_USER=null;loading=false;
-   window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;showEntryScreen();return;
-  }
   if(initialAuthCheck){
    initialAuthCheck=false;
    if(user){activeUid=null;window.PLAYER_USER=null;loading=false;showEntryScreen();cloud.auth.signOut().catch(error=>{console.error('Não foi possível encerrar a sessão anterior:',error);failClosed('Não foi possível abrir o acesso. Atualize a página e tente novamente.');});return;}
-   showEntryScreen();return;
+  }
+  if(!user){
+   activeUid=null;window.PLAYER_USER=null;loading=false;
+   window.S=typeof window.createFreshPlayerState==='function'?window.createFreshPlayerState():window.S;showEntryScreen();return;
   }
   activeUid=user.uid;window.PLAYER_USER=user;
   bootstrapUser(user).catch(()=>{});
