@@ -97,12 +97,14 @@ function nextClient() {
 function sell(uid, value, risk, special, boosted) {
   const i = S.stock.findIndex(x => x.uid === uid);
   if (i < 0) return false;
-  const dailyLimit = 50 + Math.max(0,Number(window.STRADALE_ALLIANCE_DAILY_LIMIT)||0);\n  if (!S.club && S.comp.day.n >= dailyLimit) { toast('Limite diário de '+dailyLimit+' vendas atingido.'); clubModal(); return false; }
+  const dailyLimit = 50 + Math.max(0,Number(window.STRADALE_ALLIANCE_DAILY_LIMIT)||0);
+  if (!S.club && S.comp.day.n >= dailyLimit) { toast('Limite diário de '+dailyLimit+' vendas atingido.'); clubModal(); return false; }
   const item = S.stock[i], c = byId(item.id);
   if(item.auctionOnly){toast('Este modelo só pode ser vendido na Casa de Leilões.');return false;}
   S.stock.splice(i,1);
   const defaulted = Math.random() * 100 < risk;
-  const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));\n  let received = defaulted ? round(value * .5) : round(value * (1 + allianceBonus / 100));
+  const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));
+  let received = defaulted ? round(value * .5) : round(value * (1 + allianceBonus / 100));
   if (boosted && S.boost > 0) {
     S.boost--;
     if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
