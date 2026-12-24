@@ -62,7 +62,7 @@ function makeClient() {
   const tier=tierForWorth(),band=valueBand(tier-1),eligible=CARS.filter(c=>available(c)&&price(c)>=band[0]&&price(c)<=band[1]);
   const fallback=CARS.filter(c=>available(c)&&price(c)<=Math.max(180000,band[1]));
   const pool=eligible.length?eligible:fallback;let target;
-  if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
+  if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&!isCarPass(c)&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
   if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
   const p=price(target),risk=pick([0,0,0,0,5,8,12]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
   const mood=pick([[1.01,'Justo'],[1.06,'Na média'],[1.1,'Acima do mercado'],[1.14,'Colecionador']]);
@@ -387,7 +387,7 @@ const act = {
     toast(name(c)+' entrou no estoque.');render();
   },
   buyneg(id) { const c = byId(id); if (S.cash < price(c)) return; S.cash -= price(c); const x = addCar(id,price(c)); render(); openNegotiation(x.uid); },
-  choose(v) { N.uid = +v; N.price = round(price(byId(S.stock.find(x => x.uid === N.uid).id)) * 1.08); N.counter = 0; N.speech = ''; drawNegotiation(); },
+  choose(v) { N.uid=+v;const item=S.stock.find(x=>x.uid===N.uid);N.price=round(itemValue(item,byId(item.id))*1.04);N.counter=0;N.speech='';drawNegotiation(); },
   propose() {
     const success = Math.random() * 100 < chance();
     if (N.ipva) { S.ipva--; N.ipva = false; }
