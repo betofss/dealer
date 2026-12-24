@@ -380,7 +380,7 @@ function recordConfiguredEventSale(vehicle){
  const brand=typeof vehicle==='string'?vehicle:vehicle&&vehicle.brand,vehicleId=typeof vehicle==='object'&&vehicle?vehicle.id:null;
  (window.DEALER_EVENTS||[]).forEach(ev=>{
   const targets=Array.isArray(ev.targetVehicleIds)?ev.targetVehicleIds:[];
-  if(ev.enabled===false||(ev.brand&&ev.brand!==brand)||(targets.length&&!targets.includes(vehicleId)))return;
+  if(ev.kind||ev.enabled===false||(ev.brand&&ev.brand!==brand)||(targets.length&&!targets.includes(vehicleId)))return;
   const now=Date.now();if((ev.startsAt&&now<Number(ev.startsAt))||(ev.endsAt&&now>Number(ev.endsAt)))return;
   if(S.eventClaimed.includes(ev.id))return;
   S.eventProgress[ev.id]=(Number(S.eventProgress[ev.id])||0)+1;const goal=Math.max(1,Number(ev.goal)||1);
