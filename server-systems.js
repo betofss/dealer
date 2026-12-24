@@ -48,7 +48,8 @@
   main.innerHTML='<h1>Sistemas da garagem</h1><div class="market-tabs">'+tabs.map(([id,label])=>'<button data-tab="'+id+'" class="'+(id===tab?'active':'')+'">'+label+'</button>').join('')+'</div><section class="card" style="padding:22px">'+body+'</section><p id="sysStatus" class="muted"></p>';
  }
  document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-tab],[data-op]');if(!b)return;
+  const target=e&&e.target;if(!target||typeof target.closest!=='function')return;
+  const b=target.closest('[data-tab],[data-op]');if(!b)return;
   if(b.dataset.tab){tab=b.dataset.tab;await render();return;}
   if(busy)return;busy=true;
   try{
@@ -71,7 +72,7 @@
   finally{busy=false;}
  });
  document.addEventListener('submit',async e=>{
-  const f=e.target;if(!['sysLoan','sysRepay','sysInvest','sysNpcSell','sysContract'].includes(f.id))return;
+  const f=e&&e.target;if(!f||typeof f.id!=='string'||!['sysLoan','sysRepay','sysInvest','sysNpcSell','sysContract'].includes(f.id))return;
   e.preventDefault();if(busy)return;busy=true;
   try{
    const v=new FormData(f);
