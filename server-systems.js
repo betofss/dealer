@@ -11,12 +11,14 @@
  const mutate=async(name,data)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const r=await call(name,data);if(window.playerCloudReload)await window.playerCloudReload();return r;};
  const eventOptions=[['sales-rush','Corrida de vendas'],['profit-hunt','Caça ao lucro'],['popular-cars','Ícones populares'],['luxury-deals','Negócios de luxo'],['npc-trader','Mercado aquecido'],['bank-saver','Reserva financeira'],['showroom','Vitrine de prestígio'],['branch-growth','Expansão comercial'],['repair-shop','Oficina em dia'],['npc-rival','Rivalidade de garagem']];
  const tabs=[['home','Visão geral'],['npc','Concessionárias NPC'],['factions','Alianças NPC'],['auctions','Leilões NPC'],['contracts','Contratos NPC'],['bank','Banco'],['business','Minha concessionária'],['collection','Colecionáveis'],['shop','Loja'],['season','Temporada']];
- let tab='home',busy=false;
+ let tab='home',busy=false,auctionUnsub=null;
  function nav(){const n=$('#nav');if(!n||$('#globalSystemsNav'))return;const b=document.createElement('button');b.id='globalSystemsNav';b.className='nav';b.textContent='🏁 Sistemas da garagem';b.onclick=open;n.append(b);}
  async function open(){if(!user()){document.querySelector('[data-a="account"]')?.click();return;}tab='home';await render();}
  async function render(){
   nav();const main=$('#main');if(!main||!user())return;
   const uid=user().uid,state=window.S||{};
+  if(tab==='auctions'&&!auctionUnsub)auctionUnsub=db.collection('soloAuctions').doc('active').onSnapshot(()=>{if(tab==='auctions'&&!busy)render().catch(console.error);});
+  if(tab!=='auctions'&&auctionUnsub){auctionUnsub();auctionUnsub=null;}
   if(tab==='factions'&&(await db.collection('npcFactions').limit(1).get()).empty)await call('refreshSoloFactions',{});
   if(tab==='auctions'){const auctionSnap=await db.collection('soloAuctions').doc('active').get(),lots=auctionSnap.data()?.lots||[];if(!auctionSnap.exists||!lots.some(x=>x.status==='open'&&Number(x.endsAt)>Date.now())){await call('refreshNpcMarket',{});await call('refreshNpcAuctions',{});}}
   const [loan,npcInitial,season,gameInitial,profile]=await Promise.all([
