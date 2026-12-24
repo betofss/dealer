@@ -35,6 +35,7 @@ const fresh = () => ({
   comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} }
 });
 let S = fresh();
+Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
 let page = 'vendas', filter = { q:'', body:'', sort:'price' }, N = null, chatId = null, crate = null;
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
@@ -415,3 +416,6 @@ setInterval(() => {
   const x = pick(S.stock);
   if (sell(x.uid, round(price(byId(x.id)) * rand(1.01,1.06)),0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); }
 }, 45000);
+
+// Exposto para a camada de sincronização global.
+window.render = render;
