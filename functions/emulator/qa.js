@@ -19,7 +19,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('refreshNpcMarket',player.idToken,{});
  await invoke('refreshSoloEvents',player.idToken,{});
  await invoke('refreshSoloFactions',player.idToken,{});
- const faction=(await db.collection('npcFactions').doc('liga-premium').get()).data();
+ const faction=(await db.collection('npcFactions').doc(uid+'_liga-premium').get()).data();
  assert.equal(faction.name,'Liga Premium');
  await invoke('joinNpcFaction',player.idToken,{factionId:'liga-premium'});
  await invoke('contributeNpcFaction',player.idToken,{factionId:'liga-premium',amount:25000});
@@ -27,19 +27,19 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('recordSeasonActivity',player.idToken,{kind:'luxury',amount:3});
  await invoke('completeNpcFactionMission',player.idToken,{factionId:'liga-premium'});
  assert.equal((await db.collection('npcFactionMembers').doc(uid).get()).data().status,'active');
- assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).data().research,1);
+ assert.equal((await db.collection('npcFactions').doc(uid+'_liga-premium').get()).data().research,1);
  const factionState=(await db.collection('players').doc(uid).get()).data().state;
  assert.ok(factionState.factionBadges.includes('crest-liga-premium'));
  assert.equal(factionState.factionTokens,1);
  await invoke('refreshNpcAuctions',player.idToken,{});
- let auction=(await db.collection('soloAuctions').doc('active').get()).data();
+ let auction=(await db.collection('soloAuctions').doc(uid).get()).data();
  assert.ok(auction.lots.length>0);
  const lot=auction.lots[0],bid=Math.ceil(lot.currentBid*1.05);
  await invoke('placeSoloAuctionBid',player.idToken,{lotId:lot.id,amount:bid});
  assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+lot.id).get()).data().reserved,bid);
  const cashAfterBid=(await db.collection('players').doc(uid).get()).data().state.cash;
- const auctionAfterBid=(await db.collection('soloAuctions').doc('active').get()).data();
- await db.collection('soloAuctions').doc('active').update({lots:auctionAfterBid.lots.map(x=>x.id===lot.id?{...x,endsAt:Date.now()-1}:x)});
+ const auctionAfterBid=(await db.collection('soloAuctions').doc(uid).get()).data();
+ await db.collection('soloAuctions').doc(uid).update({lots:auctionAfterBid.lots.map(x=>x.id===lot.id?{...x,endsAt:Date.now()-1}:x)});
  await invoke('settleSoloAuctionLot',player.idToken,{lotId:lot.id});
  let state=(await db.collection('players').doc(uid).get()).data().state;
  assert.ok(state.stock.some(x=>x.auctionPurchase));
@@ -47,8 +47,8 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const secondLot=auction.lots[1],secondBid=Math.ceil(secondLot.currentBid*1.05),cashBeforeSecond=(await db.collection('players').doc(uid).get()).data().state.cash;
  await invoke('placeSoloAuctionBid',player.idToken,{lotId:secondLot.id,amount:secondBid});
  const afterSecondBid=(await db.collection('players').doc(uid).get()).data().state.cash;
- const auctionAfterSecondBid=(await db.collection('soloAuctions').doc('active').get()).data();
- await db.collection('soloAuctions').doc('active').update({lots:auctionAfterSecondBid.lots.map(x=>x.id===secondLot.id?{...x,currentBid:secondBid,highestBidder:'npc',highestUid:null,lastPlayerUid:uid,endsAt:Date.now()-1}:x)});
+ const auctionAfterSecondBid=(await db.collection('soloAuctions').doc(uid).get()).data();
+ await db.collection('soloAuctions').doc(uid).update({lots:auctionAfterSecondBid.lots.map(x=>x.id===secondLot.id?{...x,currentBid:secondBid,highestBidder:'npc',highestUid:null,lastPlayerUid:uid,endsAt:Date.now()-1}:x)});
  await invoke('settleSoloAuctionLot',player.idToken,{lotId:secondLot.id});
  assert.equal((await db.collection('players').doc(uid).get()).data().state.cash,cashBeforeSecond);
  assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+secondLot.id).get()).data().status,'outbid-refunded');
@@ -100,7 +100,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(profile.showcase[0].id,'apartment-01');
  assert.equal(state.boost,1);
  // NPC purchase and sale: all counterparties are game-controlled dealerships.
- const listing=(await db.collection('npcListings').doc('current').get()).data().offers[0];
+ const listing=(await db.collection('npcListings').doc(uid).get()).data().offers[0];
  await invoke('buyNpcVehicle',player.idToken,{listingId:listing.id});
  state=(await db.collection('players').doc(uid).get()).data().state;
  const purchased=state.stock.find(x=>x.npcPurchase);
