@@ -215,7 +215,7 @@ const views = {
   config() { return `<h1>Configurações</h1><p>O progresso fica salvo somente neste navegador.</p>${btn('reset','Apagar progresso')}`; }
 };
 function stockPanel(){
- const rows=S.stock.map(x=>{const c=byId(x.id);if(!c)return '';const value=itemValue(x,c);return '<article class="card">'+photo(c)+'<div class="brand">'+esc(c.brand)+'</div><h3>'+esc(c.model)+'</h3>'+specs(c)+'<p>Custo '+money(x.cost)+'<br>Valor atual <b>'+money(value)+'</b><br><small>'+esc(x.paint||'Original')+' · Condição +'+(x.condition||0)+'%</small></p><div class="row">'+btn('quick','Venda rápida '+money(round(value*.96)),x.uid,'primary')+(x.auctionOnly?btn('auctionSell','Leiloar',x.uid,'lime'):btn('detail','Preparar',x.uid,''))+'</div></article>';}).join('');
+ const rows=S.stock.map(x=>{const c=byId(x.id);if(!c)return '';const value=itemValue(x,c);return '<article class="card">'+photo(c)+'<div class="brand">'+esc(c.brand)+'</div><h3>'+esc(c.model)+'</h3>'+specs(c)+'<p>Custo '+money(x.cost)+'<br>Valor atual <b>'+money(value)+'</b><br><small>'+esc(x.paint||'Original')+' · Condição +'+(x.condition||0)+'%</small></p><div class="row">'+(x.auctionOnly?btn('auctionSell','Leiloar',x.uid,'lime wide'):btn('quick','Venda rápida '+money(round(value*.96)),x.uid,'primary')+btn('detail','Preparar',x.uid,''))+'</div></article>';}).join('');
  return '<div class="row between"><div><h1>Seu estoque</h1><p>'+S.stock.length+' veículos · patrimônio '+money(worth())+'</p></div>'+btn('go','Ir ao mercado','mercado','primary')+'</div><div class="grid">'+(rows||'<article class="card"><h2>Estoque vazio</h2><p>Compre veículos no Mercado para começar.</p></article>')+'</div>';
 }
 function carpassPanel(){
