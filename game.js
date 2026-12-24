@@ -38,6 +38,7 @@ const fresh = () => ({
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
+S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey();
 let page = 'vendas', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
 
@@ -120,7 +121,7 @@ function closeModal() { $('#modal').innerHTML = ''; N = null; crate = null; }
 
 function shell() {
   const link = (id, text, n = '') => `<button class="nav ${page === id ? 'on' : ''}" data-a="go" data-v="${id}">${text}${n ? `<i>${n}</i>` : ''}</button>`;
-  $('#nav').innerHTML = `<div class="logo"><span>G</span>GARAGEM 44</div>
+  $('#nav').innerHTML = `<div class="logo"><span>S</span>STRADALE</div>
     <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Garagem',S.stock.length)}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}`;
@@ -164,7 +165,7 @@ const views = {
     return '<div class="row between"><div><h1>Funcionários</h1><p>Monte sua equipe. Salários são debitados a cada ciclo de 24 horas.</p></div><span class="badge ok">'+S.staff.length+'/4 contratados</span></div><div class="staff-grid">'+roles.map(r=>'<article class="card staff-card"><div class="staff-icon">'+(r.id==='seller'?'🤝':r.id==='detailer'?'✨':'📋')+'</div><h2>'+r.name+'</h2><p>'+r.desc+'</p><div class="staff-wage">'+money(r.wage)+' <small>/ ciclo</small></div>'+btn('hire','Contratar · '+money(2500),r.id,'primary wide',S.staff.length>=4||S.cash<2500)+'</article>').join('')+'</div><h2 style="margin-top:28px">Sua equipe</h2><div class="staff-list">'+(S.staff.map((x,i)=>'<div class="item"><span><b>'+esc(x.name)+'</b><br><small>'+esc(x.role)+' · salário '+money(x.wage)+'/ciclo</small></span>'+btn('fire','Demitir',i,'','')+'</div>').join('')||'<p class="muted">Você ainda não contratou ninguém.</p>')+'</div>';
   },
   contas() {
-    const bills=[['Água','Consumo e esgoto',160,'💧'],['Luz','Iluminação e climatização',305,'⚡'],['Limpeza','Salão e áreas comuns',348,'🧹'],['Impostos','Tributos da operação',450,'▤'],['Manutenção do prédio','Reparos e conservação',261,'🏢'],['Estética automotiva','Lavagem e polimento do estoque',0,'✨']];
+    const discount=Math.min(.2,S.staff.filter(x=>x.role==='Gerente').length*.05), bills=[['Água','Consumo e esgoto',160,'💧'],['Luz','Iluminação e climatização',305,'⚡'],['Limpeza','Salão e áreas comuns',348,'🧹'],['Impostos','Tributos da operação',450,'▤'],['Manutenção do prédio','Reparos e conservação',261,'🏢'],['Estética automotiva','Lavagem e polimento do estoque',0,'✨']].map(x=>[x[0],x[1],Math.round(x[2]*(1-discount)),x[3]]);
     const total=bills.reduce((n,x)=>n+x[2],0), payroll=S.staff.reduce((n,x)=>n+x.wage,0);
     return '<section class="accounts-hero"><small>OPERAÇÃO / CICLO DE 24 HORAS</small><h1>'+money(total+payroll)+'</h1><p>Total previsto por ciclo, incluindo '+money(payroll)+' de folha salarial.</p><div class="accounts-progress"><span>Próximo fechamento</span><b>Na virada do dia</b></div></section><div class="accounts-grid">'+bills.map(x=>'<article class="account-card"><span class="account-icon">'+x[3]+'</span><h3>'+x[0]+'</h3><small>'+x[1]+'</small><b>'+money(x[2])+'</b></article>').join('')+'</div><section class="panel-lite"><h2>Último fechamento</h2><p>'+(S.billHistory[0]?'Data: '+esc(S.billHistory[0].day)+' · Despesas: '+money(S.billHistory[0].bills)+' · Folha: '+money(S.billHistory[0].payroll):'Nenhum fechamento registrado ainda.')+'</p><small>As contas são lançadas automaticamente a cada novo dia do jogo. Valores são simulados e não envolvem pagamentos reais.</small></section>';
   },
