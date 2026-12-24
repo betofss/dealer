@@ -20,7 +20,7 @@ npm run lint
 npm run test:emulator # executado automaticamente pelo GitHub Actions com Firebase Emulators
 ```
 
-The CI workflow syntax-checks the game and dashboard scripts, runs domain tests, and starts Auth/Firestore/Functions emulators (plus Pub/Sub for scheduled triggers) for two-player end-to-end checks. The emulator suite exercises alliance approval/research/missions, bid escrow and self-outbids, contract acceptance, loans, investments, business upgrades, collectible profile publishing, shop purchases, NPC trades, event progress, and admin event selection.
+The CI workflow syntax-checks the game and dashboard scripts, runs domain tests, and starts Auth/Firestore/Functions emulators for two-player end-to-end checks. The emulator suite exercises alliance approval/research/missions, bid escrow and self-outbids, contract acceptance, loans, investments, business upgrades, collectible profile publishing, shop purchases, NPC trades, event progress, and admin event selection.
 
 ## Important QA boundary
 
