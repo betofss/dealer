@@ -4,10 +4,10 @@
  const db=cloud.db,api=firebase.app().functions('southamerica-east1');
  const $=s=>document.querySelector(s),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const call=(n,d)=>api.httpsCallable(n)(d),user=()=>cloud.auth.currentUser;
- const mutate=async(n,d)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const result=await mutate(n,d);if(window.playerCloudReload)await window.playerCloudReload();return result;};
+ const mutate=async(n,d)=>{if(window.playerCloudFlush)await window.playerCloudFlush();const result=await call(n,d);if(window.playerCloudReload)await window.playerCloudReload();return result;};
  let tab='home',busy=false;
  const eventOptions=[['sales-rush','Corrida de vendas'],['profit-hunt','Caça ao lucro'],['popular-cars','Ícones populares'],['luxury-deals','Negócios de luxo'],['alliance-drive','Força coletiva'],['auction-bidder','Disputa global'],['bank-saver','Reserva financeira'],['showroom','Vitrine de prestígio'],['branch-growth','Expansão comercial'],['npc-trader','Mercado aquecido']];
- const tabs=[['home','Visão geral'],['alliance','Alianças'],['auction','Leilões'],['contract','Contratos'],['bank','Banco'],['business','Concessionária'],['collection','Colecionáveis'],['shop','Loja'],['npc','NPCs'],['season','Temporada']];
+ const tabs=[['home','Visão geral'],['bank','Banco'],['business','Concessionária'],['collection','Colecionáveis'],['shop','Loja'],['npc','Mercado NPC'],['season','Temporada']];
  function nav(){const n=$('#nav');if(!n||$('#globalSystemsNav'))return;const b=document.createElement('button');b.id='globalSystemsNav';b.className='nav';b.textContent='🌐 Sistemas globais';b.onclick=open;n.append(b);}
  async function syncAlliance(){const me=user();if(!me){window.STRADALE_ALLIANCE_SALES_BONUS=0;window.STRADALE_ALLIANCE_DAILY_LIMIT=0;return;}const p=await db.collection('playerProfiles').doc(me.uid).get(),id=p.data()?.allianceId;if(!id){window.STRADALE_ALLIANCE_SALES_BONUS=0;window.STRADALE_ALLIANCE_DAILY_LIMIT=0;return;}const a=await db.collection('alliances').doc(id).get(),d=a.exists?a.data():{};if(!(d.memberUids||[]).includes(me.uid)){window.STRADALE_ALLIANCE_SALES_BONUS=0;window.STRADALE_ALLIANCE_DAILY_LIMIT=0;return;}window.STRADALE_ALLIANCE_SALES_BONUS=Number(d.research?.salesBonus)||0;window.STRADALE_ALLIANCE_DAILY_LIMIT=Number(d.research?.dailyLimit)||0;}
  async function open(){if(!user()){document.querySelector('[data-a="account"]')?.click();return;}tab='home';await render();}
