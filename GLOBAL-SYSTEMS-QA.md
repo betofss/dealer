@@ -24,8 +24,8 @@ O teste usa **uma única conta** e NPCs gerados pelo próprio jogo. Verifica:
 - ranking de temporada com rivais NPC, premiação de encerramento e início da próxima temporada;
 - dez eventos e progresso/recompensa individual;
 - compras e vendas com concessionárias NPC;
-- empréstimo, amortização, investimento;
-- expansão da concessionária, colecionáveis, vitrine e loja.
+- empréstimo, amortização e os três perfis de investimento;
+- as quatro melhorias da concessionária, os quatro tipos de colecionáveis, vitrine e todos os itens/moedas da loja.
 
 Comandos locais:
 
