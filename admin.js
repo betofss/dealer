@@ -11,6 +11,9 @@
     $("#catalogSummary").textContent=state.vehicles.length+" veículos publicados · "+state.vehicles.filter(v=>v.tag==="pass"||v.tag==="frag").length+" exclusivos · "+visible.length+" exibidos";
     $("#vehicleRows").innerHTML=visible.map(v=>"<tr><td><b>"+esc(v.brand)+" "+esc(v.model)+"</b><br><small>"+esc(v.id)+"</small></td><td>"+esc(v.category||v.body)+"</td><td>R$ "+Number(v.price||0).toLocaleString("pt-BR")+"</td><td><button data-edit='"+esc(v.id)+"'>Editar</button><button class='ghost' data-delete='"+esc(v.id)+"'>Excluir</button></td></tr>").join("");
     $("#marketRows").innerHTML=Object.entries(state.market?.trends||{}).map(([id,n])=>"<p><b>"+esc(id)+"</b>: "+(Number(n)*100).toFixed(1)+"%</p>").join("")||"<p>Nenhuma tendência personalizada.</p>";
+    const categorySelect=$("#vehicleForm").elements.category, selectedCategory=categorySelect.value;
+    categorySelect.innerHTML=(state.categories||[]).map(name=>"<option>"+esc(name)+"</option>").join("");
+    if((state.categories||[]).includes(selectedCategory))categorySelect.value=selectedCategory;
     $("#categoryRows").innerHTML=(state.categories||[]).map((name,i)=>`<div class="category-admin-row"><b>${esc(name)}</b><button type="button" class="ghost" data-category-delete="${i}">Remover</button></div>`).join("")||"<p>Nenhuma categoria cadastrada.</p>";
     $("#settingsForm").elements.dailySalesLimit.value=state.settings?.dailySalesLimit??50;
   }
