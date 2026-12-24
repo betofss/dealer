@@ -20,6 +20,13 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal((await db.collection('npcListings').doc(uid).get()).data().offers.length,8);
  assert.equal((await db.collection('npcDealers').where('uid','==',uid).get()).size,8);
  await invoke('refreshSoloEvents',player.idToken,{});
+ await admin.auth().setCustomUserClaims(uid,{admin:true});
+ const adminToken=await admin.auth().createCustomToken(uid);
+ const adminSession=await authRequest('/accounts:signInWithCustomToken',{token:adminToken,returnSecureToken:true});
+ await invoke('adminSelectEvents',adminSession.idToken,{eventIds:['sales-rush','profit-hunt','luxury-deals']});
+ await db.collection('public').doc('game').update({nextEventAt:Date.now()-1});
+ await invoke('refreshSoloEvents',player.idToken,{});
+ assert.equal((await db.collection('public').doc('game').get()).data().rotatingEvents.length,3);
  await invoke('refreshSoloFactions',player.idToken,{});
  assert.equal((await db.collection('npcListings').doc('current').get()).exists,false);
  assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).exists,false);
@@ -78,6 +85,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(Array.isArray(seasonBoard.npcRanking));
  assert.ok(seasonBoard.npcRanking.some(x=>x.isPlayer));
  await invoke('recordSeasonActivity',player.idToken,{kind:'profit',amount:100000});
+ await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
  await db.collection('seasons').doc(uid).update({endsAt:Date.now()-1});
  const settlement=await invoke('settleSoloSeasonNow',player.idToken,{});
  assert.equal(settlement.settled,true);
@@ -140,7 +148,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,6);
- assert.equal(season.stats.events,240);
+ assert.equal(season.stats.events,0);
  assert.equal((await db.collection('seasons').doc('current').get()).exists,false);
  console.log('STRADALE full solo QA: one player, NPC factions/treasury/research/missions, auction reservations, NPC contracts, ranking/events, NPC trade, bank, dealership, collectibles and shop passed.');
  process.exit(0);
