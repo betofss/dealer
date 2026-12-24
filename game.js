@@ -426,7 +426,7 @@ function rollover() {
 const act = {
   go(v) { if(v==='garagem'){page='mercado';marketTab='estoque';}else{page=v;if(v==='mercado')marketTab='mercado';}render();scrollTo(0,0); },
   marketTab(v){marketTab=v;render();},
-  playerLogout(){if(window.dealerFirebase)window.dealerFirebase.auth.signOut();closeModal();toast('Sessão encerrada.');render();},
+  playerLogout(){if(window.STRADALE_AUTH)window.STRADALE_AUTH.logout().catch(error=>toast('Não foi possível encerrar a sessão: '+error.message));closeModal();},
   restoreGuest(){if(!confirm('Restaurar o progresso visitante deste dispositivo? Isso substituirá o progresso atual da conta.'))return;if(window.restoreGuestProgress&&window.restoreGuestProgress()){closeModal();toast('Progresso visitante restaurado e sincronizado.');}else toast('Não foi encontrado um backup visitante.');},
   category(v) { filter.category = v; render(); },
   account(){const u=window.PLAYER_USER;modal('<div class="pad"><h2>Conta STRADALE</h2><p>Seu progresso está vinculado à sua conta e sincronizado com a nuvem.</p><p><b>'+esc(u&&u.displayName||u&&u.email||'Jogador')+'</b></p><p class="muted" id="playerAuthStatus">'+esc(window.PLAYER_CLOUD_STATUS||'Conta conectada.')+'</p><button data-a="playerLogout" class="primary">Sair da conta</button><button data-a="close">Fechar</button></div>');},
@@ -512,23 +512,27 @@ const act = {
 
 /* ---------- Entradas do usuário ---------- */
 document.addEventListener('click', e => {
-  if (e.target.id === 'modal' && !crate) return closeModal();
-  const b = e.target.closest('[data-a]');
+  const target=e&&e.target;if(!target)return;
+  if (target.id === 'modal' && !crate) return closeModal();
+  const b = target.closest&&target.closest('[data-a]');
   if (b && !b.disabled && act[b.dataset.a]) act[b.dataset.a](b.dataset.v,b.dataset.color);
 });
 document.addEventListener('input', e => {
-  if(e.target.closest('#inGameSiteForm')){const f=document.querySelector('#inGameSiteForm'),v=Object.fromEntries(new FormData(f).entries()),p=document.querySelector('#inGameSitePreview');if(p){p.style.setProperty('--accent',v.accent||'#dce63e');p.style.backgroundImage=v.bannerImage?'linear-gradient(110deg,#09231be8,#1d483a80),url('+JSON.stringify(v.bannerImage)+')':'linear-gradient(120deg,#0b211b,#163b31)';p.innerHTML='<h1>'+esc(v.bannerTitle||'Sua vitrine')+'</h1><p>'+esc(v.bannerText||'')+'</p><b>'+esc(v.announcement||'')+'</b>';}}
+  const target=e&&e.target;if(!target)return;
+  if(target.closest&&target.closest('#inGameSiteForm')){const f=document.querySelector('#inGameSiteForm'),v=Object.fromEntries(new FormData(f).entries()),p=document.querySelector('#inGameSitePreview');if(p){p.style.setProperty('--accent',v.accent||'#dce63e');p.style.backgroundImage=v.bannerImage?'linear-gradient(110deg,#09231be8,#1d483a80),url('+JSON.stringify(v.bannerImage)+')':'linear-gradient(120deg,#0b211b,#163b31)';p.innerHTML='<h1>'+esc(v.bannerTitle||'Sua vitrine')+'</h1><p>'+esc(v.bannerText||'')+'</p><b>'+esc(v.announcement||'')+'</b>';}}
   if (e.target.id === 'slider') { N.price = +e.target.value; updateNegotiation(); }
   if (e.target.id === 'search') { filter.q = e.target.value; $('#cars').innerHTML = marketCards(); }
 });
 document.addEventListener('change', e => {
-  const { id, value, checked } = e.target;
+  const target=e&&e.target;if(!target)return;
+  const { id, value, checked } = target;
   if (id === 'ipva' || id === 'boost') { N[id] = checked; updateNegotiation(); }
   if (id === 'body' || id === 'sort') { filter[id] = value; $('#cars').innerHTML = marketCards(); }
 });
 document.addEventListener('submit', async e => {
-  if (e.target.id === 'chatform') { e.preventDefault(); chatText(e.target.elements.text.value); }
-  if (e.target.id === 'inGameSiteForm') { e.preventDefault(); if(!window.PLAYER_USER||window.PLAYER_USER.uid!=='x30qwCumZybB9E2C2TMyocohrOA2')return toast('Acesso administrativo necessário.'); const site=Object.fromEntries(new FormData(e.target).entries()); try{await window.dealerFirebase.db.collection('public').doc('game').set({site,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});window.DEALER_SITE=site;toast('Vitrine publicada com sucesso.');render();}catch(err){toast('Falha ao publicar: '+err.message);} }
+  const target=e&&e.target;if(!target)return;
+  if (target.id === 'chatform') { e.preventDefault(); chatText(target.elements.text.value); }
+  if (target.id === 'inGameSiteForm') { e.preventDefault(); if(!window.PLAYER_USER||window.PLAYER_USER.uid!=='x30qwCumZybB9E2C2TMyocohrOA2')return toast('Acesso administrativo necessário.'); const site=Object.fromEntries(new FormData(target).entries()); try{await window.dealerFirebase.db.collection('public').doc('game').set({site,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});window.DEALER_SITE=site;toast('Vitrine publicada com sucesso.');render();}catch(err){toast('Falha ao publicar: '+err.message);} }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !crate) return closeModal();
