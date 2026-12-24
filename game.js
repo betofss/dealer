@@ -114,7 +114,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c);
-  if(window.STRADALE_RECORD_SEASON_ACTIVITY){window.STRADALE_RECORD_SEASON_ACTIVITY('sales',1);if(gain>0)window.STRADALE_RECORD_SEASON_ACTIVITY('profit',gain);}
+  if(window.STRADALE_RECORD_SEASON_ACTIVITY){window.STRADALE_RECORD_SEASON_ACTIVITY('sales',1);if(gain>0)window.STRADALE_RECORD_SEASON_ACTIVITY('profit',gain);if(c.tag==='pop')window.STRADALE_RECORD_SEASON_ACTIVITY('popular',1);if(Number(c.price)>=500000)window.STRADALE_RECORD_SEASON_ACTIVITY('luxury',1);}
   S.cash += received; S.profit += gain; S.sold++; S.soldValue = Math.max(0,Number(S.soldValue)||0) + received; S.bestSale=Math.max(Number(S.bestSale)||0,received); S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
