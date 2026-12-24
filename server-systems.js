@@ -51,7 +51,15 @@
   if(busy)return;busy=true;
   try{
    const op=b.dataset.op,id=b.dataset.id;
-   if(op==='faction-join'){await call('refreshSoloFactions',{});await mutate('joinNpcFaction',{factionId:id});}\n   if(op==='faction-contribute')await mutate('contributeNpcFaction',{factionId:id,amount:25000});\n   if(op==='faction-research')await mutate('researchNpcFaction',{factionId:id});\n   if(op==='faction-mission')await mutate('completeNpcFactionMission',{factionId:id});\n   if(op==='auction-refresh'){await call('refreshNpcAuctions',{});}\n   if(op==='auction-bid'){await mutate('placeSoloAuctionBid',{lotId:id,amount:Number(b.dataset.min)});}\n   if(op==='contract-accept')await mutate('respondNpcContract',{contractId:id,decision:'accept'});\n   if(op==='contract-reject')await mutate('respondNpcContract',{contractId:id,decision:'reject'});\n   if(op==='npc-buy'){await mutate('buyNpcVehicle',{listingId:id});await call('recordSeasonActivity',{kind:'npc',amount:1});}
+   if(op==='faction-join'){await call('refreshSoloFactions',{});await mutate('joinNpcFaction',{factionId:id});}
+   if(op==='faction-contribute')await mutate('contributeNpcFaction',{factionId:id,amount:25000});
+   if(op==='faction-research')await mutate('researchNpcFaction',{factionId:id});
+   if(op==='faction-mission')await mutate('completeNpcFactionMission',{factionId:id});
+   if(op==='auction-refresh'){await call('refreshNpcAuctions',{});}
+   if(op==='auction-bid'){await mutate('placeSoloAuctionBid',{lotId:id,amount:Number(b.dataset.min)});}
+   if(op==='contract-accept')await mutate('respondNpcContract',{contractId:id,decision:'accept'});
+   if(op==='contract-reject')await mutate('respondNpcContract',{contractId:id,decision:'reject'});
+   if(op==='npc-buy'){await mutate('buyNpcVehicle',{listingId:id});await call('recordSeasonActivity',{kind:'npc',amount:1});}
    if(op==='upgrade'){await mutate('upgradeDealership',{kind:b.dataset.kind});await call('recordSeasonActivity',{kind:'upgrade',amount:1});}
    if(op==='collect'){await mutate('buyCollectible',{kind:b.dataset.kind,itemId:id,currency:'cash'});await call('recordSeasonActivity',{kind:'collectible',amount:1});}
    if(op==='shop')await mutate('buyShopItem',{item:b.dataset.item,currency:b.dataset.currency,price:Number(b.dataset.price),quantity:1});
@@ -65,7 +73,8 @@
   e.preventDefault();if(busy)return;busy=true;
   try{
    const v=new FormData(f);
-   if(f.id==='sysContract')await mutate('createNpcContract',{kind:v.get('kind'),vehicleUid:Number(v.get('vehicleUid')),dealerId:v.get('dealerId')});\n   if(f.id==='sysLoan')await mutate('requestBankLoan',{amount:Number(v.get('amount'))});
+   if(f.id==='sysContract')await mutate('createNpcContract',{kind:v.get('kind'),vehicleUid:Number(v.get('vehicleUid')),dealerId:v.get('dealerId')});
+   if(f.id==='sysLoan')await mutate('requestBankLoan',{amount:Number(v.get('amount'))});
    if(f.id==='sysRepay')await mutate('repayBankLoan',{amount:Number(v.get('amount'))});
    if(f.id==='sysInvest')await mutate('investBank',{amount:Number(v.get('amount')),risk:v.get('risk')});
    if(f.id==='sysNpcSell'){await mutate('sellNpcVehicle',{vehicleUid:Number(v.get('vehicleUid')),dealerId:v.get('dealerId')});await call('recordSeasonActivity',{kind:'npc',amount:1});}
