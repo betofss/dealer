@@ -13,6 +13,7 @@
   if(Array.isArray(d.categories))window.DEALER_CATEGORIES=d.categories.filter(x=>typeof x==='string'&&x.trim());
   if(d.site&&typeof d.site==='object')window.DEALER_SITE=d.site;
   if(Array.isArray(d.events))window.DEALER_EVENTS=d.events;
+  if(Array.isArray(d.rotatingEvents))window.DEALER_EVENTS=d.rotatingEvents;
   if(Array.isArray(d.collections))window.DEALER_COLLECTIONS=d.collections;
   if(Array.isArray(d.leaderboard))window.DEALER_LEADERBOARD=d.leaderboard;
   if(typeof window.render==='function'&&!document.querySelector('#modal:not(:empty)'))window.render();
