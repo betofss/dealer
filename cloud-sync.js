@@ -6,7 +6,7 @@
   if(!s.exists)return; const d=s.data()||{};
   if(Array.isArray(d.vehicles)&&d.vehicles.length&&Array.isArray(window.CARS)){
    const merged=new Map(base.map(c=>[c.id,c]));
-   d.vehicles.forEach(v=>{if(v&&typeof v.id==='string'&&v.brand&&v.model)merged.set(v.id,{...merged.get(v.id),...v});});
+   d.vehicles.forEach(v=>{const allowed=Number(v.year)>=2000||(window.STRADALE_GLOBAL_SALES_CLASSICS||[]).includes(v.id);if(allowed&&v&&typeof v.id==='string'&&v.brand&&v.model)merged.set(v.id,{...merged.get(v.id),...v});});
    window.CARS.splice(0,window.CARS.length,...merged.values());
   }
   if(d.market&&d.market.trends&&window.S)window.S.trends={...window.S.trends,...d.market.trends};
