@@ -68,6 +68,9 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const seasonBoard=await invoke('getSoloSeasonBoard',player.idToken,{});
  assert.ok(Array.isArray(seasonBoard.npcRanking));
  assert.ok(seasonBoard.npcRanking.some(x=>x.isPlayer));
+ await db.collection('seasons').doc(uid).update({status:'completed'});
+ await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:1});
+ assert.equal((await db.collection('seasons').doc(uid).get()).data().stats.sales,1);
 
  // Single-player bank, loan and investment.
  await invoke('requestBankLoan',player.idToken,{amount:50000});
