@@ -9,7 +9,7 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /players/{userId} {
-      allow read, create, update: if signedIn() && request.auth.uid == userId;
+      allow read, create, update: if (signedIn() && request.auth.uid == userId) || isAdmin();
       allow delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
