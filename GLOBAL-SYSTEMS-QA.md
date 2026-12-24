@@ -1,6 +1,6 @@
 # STRADALE — QA completo do modo solo com NPCs
 
-A STRADALE permanece **single-player**. Os sistemas chamados de globais são apresentados como simulações persistentes do mundo do jogo: alianças/facções, leilões, contratos e rivais são controlados por NPCs. Nenhuma funcionalidade exige outros jogadores, contas secundárias ou usuários conectados.
+A STRADALE permanece **single-player**. Os sistemas chamados de globais são apresentados como simulações persistentes do mundo do jogo: alianças/facções, leilões, contratos e rivais são controlados por NPCs. Cada jogador tem suas próprias facções, concessionárias NPC, mercado e leilões em documentos separados. Nenhuma operação econômica depende do estado de outra conta. Nenhuma funcionalidade exige outros jogadores, contas secundárias ou usuários conectados.
 
 ## Os dez sistemas
 
