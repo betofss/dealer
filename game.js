@@ -45,12 +45,17 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catc
 
 /* ---------- Economia ---------- */
 const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
+const PLAYER_LEVELS=[0,50000,150000,350000,700000,1200000,2000000,3500000,6000000,10000000,18000000,30000000,50000000,80000000,120000000,180000000,260000000,360000000,500000000,700000000,950000000,1300000000,1800000000,2500000000,3500000000,5000000000,7000000000,10000000000,15000000000,22000000000,32000000000];
+const playerLevel=()=>Math.max(1,Math.min(30,PLAYER_LEVELS.filter(x=>Math.max(0,S.profit)+Math.max(0,S.sold)*2500>=x).length));
+const levelName=l=>l>=26?'Magnata':l>=21?'Lenda':l>=16?'Ícone':l>=11?'Empresário':l>=6?'Revendedor':'Novato';
+const eloTier=r=>r>=2400?'Lendário':r>=2100?'Diamante':r>=1800?'Platina':r>=1500?'Ouro':r>=1200?'Prata':'Bronze';
+const fragmentCost=c=>Math.max(6,Math.min(120,Math.ceil(c.price/2500000)));
 const VIP_THRESHOLDS=[0,100000,500000,2000000,8000000,20000000,50000000,100000000,200000000,400000000];
 const VIP_PARTS=window.STRADALE_VIP_PARTS||[];
 const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).length));
 const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
 const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
-const isUnlocked=c=>!c.unlockAt||worth()>=c.unlockAt;
+const isUnlocked=c=>(!c.unlockAt||worth()>=c.unlockAt)&&(!c.requiredLevel||playerLevel()>=c.requiredLevel);
 const VIP_LEVEL_REWARDS=[null,{cash:25000,pist:50,parts:1},{cash:50000,pist:100,frags:1,parts:1},{cash:100000,pist:150,parts:2},{cash:250000,pist:250,parts:2},{cash:500000,pist:500,frags:2,parts:3},{cash:1000000,pist:750,parts:3},{cash:2000000,pist:1000,frags:3,parts:4},{cash:5000000,pist:1500,parts:4},{cash:10000000,pist:2500,frags:5,parts:5},{cash:25000000,pist:5000,frags:10,parts:8}];
 function grantVipLevelRewards(){
  if(!S.vipActive)return false;
@@ -104,7 +109,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c.brand);
-  S.cash += received; S.profit += gain; S.sold++; S.best = Math.max(S.best, gain);
+  S.cash += received; S.profit += gain; S.sold++; S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
   if (defaulted) S.defaults++;
@@ -140,7 +145,7 @@ function shell() {
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${btn('account','🔐 Entrar / Conta')}<a class="nav" href="./admin.html">🛠️ Painel ADM / GM</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
-  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
+  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) + stat('NÍVEL',playerLevel()) +
     btn('track','🏆 Prêmios') + btn('account',window.PLAYER_USER?'👤 '+(window.PLAYER_USER.email||'Conta'):'🔐 Entrar','','') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
 }
 
@@ -194,7 +199,7 @@ const views = {
   chat() {
     const h = S.chats.find(x => x.id === chatId) || S.chats[0];
     if (!h) return `<h1>Chat</h1><p>Tenha um carro no estoque para receber interessados.</p>${btn('newchat','Buscar interessado','','primary')}`;
-    chatId = h.id; const item = S.stock.find(x => x.uid === h.uid), c = byId(item.id);
+    chatId = h.id; const item = S.stock.find(x => x.uid === h.uid);if(!item)return '<h1>Chat</h1><p>Este veículo não está mais no estoque.</p>';const c = byId(item.id);
     return `<div class="row between"><h1>Chat</h1>${btn('newchat','+ Buscar interessado','','primary')}</div><div class="chat"><div>${S.chats.map(x => btn('openchat',`<span><b>${x.name}</b><br><small>${name(byId(S.stock.find(i => i.uid === x.uid).id))}</small></span>`,x.id,`pick ${x.id === h.id ? 'on' : ''}`)).join('')}</div>
       <section><div class="row between"><div><h3>${h.name}</h3><small>${name(c)} · custo ${money(item.cost)}</small></div><span class="badge ok">Paciência ${'●'.repeat(h.patience)}</span></div>
       <div class="messages" id="messages">${h.messages.map(m => `<div class="msg ${m[0] ? 'me' : ''}">${esc(m[1])}</div>`).join('')}</div>
@@ -224,8 +229,7 @@ const views = {
     return live+configured+`<h1>Eventos</h1><p>Participe dos desafios publicados pela administração e dos eventos automáticos.</p><div class="grid">${Object.entries(COMPS).map(([id,e]) => `<article class="card event"><h2>${e.title}</h2><p>${e.text}</p>${standings(id).map((x,i) => `<div class="line"><span>${i + 1}º ${x[0]}<br>${x[1]} vendas</span><b>${e.prizes[i] ? money(e.prizes[i]) : ''}</b></div>`).join('')}</article>`).join('')}</div>`;
   },
   ranking() {
-    const rows = [['Garagem Sul',9e6],['NinaMotors',3.2e6],['TurboLéo',1.4e6],['Dudu V8',650000],['Lia Garage',240000],['Você',worth()]].sort((a,b) => b[1] - a[1]);
-    return `<h1>Ranking</h1><p>Patrimônio, com adversários simulados.</p>${rows.map((r,i) => `<div class="item"><b>${i + 1}º ${r[0]}</b><span>${money(r[1])}</span></div>`).join('')}`;
+    const rows=[...(window.DEALER_LEADERBOARD||[])];const uid=window.PLAYER_USER?.uid||'guest-local';const me={uid,name:window.PLAYER_USER?.email?.split('@')[0]||'Você',elo:Number(S.elo||1000),level:playerLevel(),worth:worth(),tier:eloTier(Number(S.elo||1000))};if(!rows.some(x=>x.uid===uid))rows.push(me);rows.sort((a,b)=>(b.elo||0)-(a.elo||0));return `<h1>Ranking competitivo</h1><section class="pass-hero"><small>TEMPORADA STRADALE</small><h1>${me.tier} · ${me.elo} ELO</h1><p>Nível ${playerLevel()} · ${levelName(playerLevel())} · ${money(me.worth)}</p><div class="pass-pills"><span>${rows.length} concessionárias</span><span>Top 50 global</span></div></section>${rows.slice(0,50).map((x,i)=>`<div class="item"><b>${i+1}º ${esc(x.name||'Concessionária')} · ${esc(x.tier||eloTier(x.elo||1000))}</b><span>${x.elo||1000} ELO · Nv. ${x.level||1}</span></div>`).join('')}`;
   },
   wrapped() {
     const b = Object.entries(S.brands).sort((a,b) => b[1] - a[1])[0];
@@ -246,11 +250,11 @@ function detailingModal(uid){
  modal('<div class="pad"><h2>Estética automotiva</h2><p>'+esc(c.brand+' '+c.model)+' · valor atual '+money(itemValue(x,c))+'</p><h3>Pintura e envelopamento</h3><div class="detail-colors">'+[['Original','#aeb8b4'],['Rosso Corsa','#c61e2d'],['Nero','#15191b'],['Blu Tour de France','#173c70'],['Giallo Modena','#e8c72e'],['Verde British','#174b3c'],['Prata Nurburgring','#aab2ba']].map(([n,col])=>'<button data-a="paint" data-v="'+uid+'" data-color="'+n+'" style="--paint:'+col+'">'+n+'</button>').join('')+'</div><p>Polimento profissional: '+money(round(base*.012))+' · +3% de valorização (até +20%).</p>'+btn('polish','Polir veículo',uid,'primary')+btn('close','Fechar','','')+'</div>');
 }
 function marketCards() {
-  const list = CARS.filter(c => !isCarPass(c)&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
+  const list = CARS.filter(c => (!isCarPass(c)||c.tag==='frag')&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
   return list.sort(order[filter.sort]||order.price).map(c => {
     let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
     if (c.tag === 'pass' && !S.pass) { label = '🔒 Liberar com CarPass'; a = 'pass'; off = false; }
-    if (c.tag === 'frag') { label = `💜 Trocar 6 fragmentos (${S.frags}/6)`; off = S.frags < 6; }
+    if (c.tag === 'frag') { const cost=fragmentCost(c);label = `💜 Trocar ${cost} fragmentos (${S.frags}/${cost})`; off = S.frags < cost; }
     return `<article class="card">${btn('fav',S.fav.includes(c.id) ? '❤️' : '♡',c.id,'heart')}${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<small>PREÇO DE COMPRA</small> ${trend(c)}<div class="price">${money(price(c))}</div>${btn(a,label,c.id,'primary wide',off)}</article>`;
   }).join('') || '<p>Nenhum carro encontrado.</p>';
 }
@@ -414,7 +418,7 @@ const act = {
   fav(id) { S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav,id]; render(); },
   buy(id) {
     const c=byId(id);if(!c)return;
-    if(c.tag==='frag'){if(S.frags<6)return;S.frags-=6;addCar(id,0);}
+    if(c.tag==='frag'){const cost=fragmentCost(c);if(S.frags<cost)return toast('Fragmentos insuficientes.');S.frags-=cost;addCar(id,0,{fragmentPurchase:true});}
     else {const cost=isCarPass(c)?(Number(c.carpassPrice)||round(price(c)*(c.carpassDiscount?1-c.carpassDiscount:.82))):price(c);if(isCarPass(c)&&!S.pass)return;if((!isCarPass(c)&&!available(c))||S.cash<cost)return;S.cash-=cost;addCar(id,cost);}
     toast(name(c)+' entrou no estoque.');render();
   },
