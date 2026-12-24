@@ -20,6 +20,7 @@
     $("#collectionRows").innerHTML=(state.collections||[]).map((x,i)=>"<div class=\"category-admin-row\"><b>"+esc(x.name)+"</b><span>"+(x.vehicleIds||[]).length+" veículos</span><button type=\"button\" class=\"ghost\" data-collection-delete=\""+i+"\">Excluir</button></div>").join("")||"<p>Nenhuma coleção publicada.</p>";
     $("#eventRows").innerHTML=(state.events||[]).map((x,i)=>"<div class=\"category-admin-row\"><b>"+esc(x.title)+"</b><span>Meta: "+Number(x.goal||1)+" vendas</span><button type=\"button\" class=\"ghost\" data-event-delete=\""+i+"\">Excluir</button></div>").join("")||"<p>Nenhum evento publicado.</p>";
     $("#gmVehicleList").innerHTML=(state.vehicles||[]).map(v=>"<option value=\""+esc(v.id)+"\">"+esc(v.brand+" "+v.model)+"</option>").join("");
+    $("#gmPartIndex").innerHTML=(window.STRADALE_VIP_PARTS||[]).map((p,i)=>"<option value=\""+i+"\">"+(i+1)+". "+esc(p[0]+" · "+p[1])+"</option>").join("");
   }
   async function publish(patch){try{await ref.set({...patch,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("Alterações publicadas para todos os jogadores.");}catch(e){status("Falha ao publicar: "+e.message);}}
   async function load(user){
