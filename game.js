@@ -40,7 +40,7 @@ Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { 
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
 S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
 let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } if(window.playerCloudSave)window.playerCloudSave(S); };
 
 /* ---------- Economia ---------- */
 const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
@@ -130,10 +130,10 @@ function shell() {
   $('#nav').innerHTML = `<div class="logo"><span>S</span>STRADALE</div>
     <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Estoque',S.stock.length)}${link('estetica','✨ Estética')}${link('leilao','🔨 Leilões')}${link('vip','👑 VIP')}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
-    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}<a class="nav" href="./admin.html">🛠️ Administração / Entrar</a>`;
+    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${link('account','🔐 Entrar / Conta')}<a class="nav" href="./admin.html">🛠️ Administração / Entrar</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
   $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
-    btn('track','🏆 Prêmios') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
+    btn('track','🏆 Prêmios') + btn('account',window.PLAYER_USER?'👤 '+(window.PLAYER_USER.email||'Conta'):'🔐 Entrar','','') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
 }
 
 /* ---------- Páginas ---------- */
@@ -371,7 +371,9 @@ function rollover() {
 const act = {
   go(v) { page = v; if(v==='mercado')marketTab='mercado'; render(); scrollTo(0,0); },
   marketTab(v){marketTab=v;render();},
+  playerLogout(){if(window.dealerFirebase)window.dealerFirebase.auth.signOut();closeModal();toast('Sessão encerrada.');render();},
   category(v) { filter.category = v; render(); },
+  account(){modal('<div class="pad"><h2>Conta STRADALE</h2><p>Crie uma conta ou entre para sincronizar seu progresso entre dispositivos. Você também pode continuar como visitante.</p><form id="playerAuthForm" class="account-form"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha<input name="password" type="password" minlength="6" autocomplete="current-password" required></label><div class="row"><button name="mode" value="signin" class="primary">Entrar</button><button name="mode" value="signup" class="lime">Criar conta</button></div></form><p id="playerAuthStatus" class="muted"></p>'+(window.PLAYER_USER?'<p>Conectado como '+esc(window.PLAYER_USER.email||'jogador')+'</p><button data-a="playerLogout">Sair da conta</button>':'')+'<button data-a="close">Continuar como visitante</button></div>');},
   close: closeModal, club: clubModal, track: trackModal,
   dismiss() { S.last = S.client; nextClient(); render(); }, accept() { openNegotiation(); },
   undo() { if (!S.last || (!S.club && !S.undo)) return; if (!S.club) S.undo--; S.client = S.last; S.last = null; render(); },
