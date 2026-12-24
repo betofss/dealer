@@ -18,10 +18,10 @@ A STRADALE permanece **single-player**. Os sistemas chamados de globais são apr
 ## QA automatizado de integração
 
 O teste usa **uma única conta** e NPCs gerados pelo próprio jogo. Verifica:
-- inicialização e leitura de facções NPC, entrada, tesouraria, pesquisa e missão;
-- criação de leilões, lance e dinheiro reservado;
-- criação e recusa de contratos de compra/venda, incluindo devolução da reserva;
-- ranking de temporada com rivais NPC;
+- inicialização e leitura de facções NPC, entrada, tesouraria, pesquisa, missão, insígnia e token exclusivos;
+- criação de leilões, lance, reserva, vitória com transferência e reembolso quando NPC supera o lance;
+- contratos de compra/venda aceitos e recusados, incluindo transferência e devolução da reserva;
+- ranking de temporada com rivais NPC, premiação de encerramento e início da próxima temporada;
 - dez eventos e progresso/recompensa individual;
 - compras e vendas com concessionárias NPC;
 - empréstimo, amortização, investimento;
