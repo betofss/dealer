@@ -37,6 +37,20 @@ const CARS = window.CARS = [
   car('mistral','Bugatti','W16 Mistral',2024,1600,'Conversível',35000000,'Bugatti_Mistral_2.jpg','frag')
 ];
 
+// Recompensas de eventos: dez Ferrari de coleção, exclusivos de leilão.
+CARS.push(
+  car('ferrari-250-gto','Ferrari','250 GTO',1962,300,'Cupê',85000000,'Ferrari_250_GTO_(1962).jpg','auction'),
+  car('ferrari-288-gto','Ferrari','288 GTO',1984,400,'Cupê',42000000,'Ferrari_288_GTO.jpg','auction'),
+  car('ferrari-f40lm','Ferrari','F40 LM',1994,720,'Cupê',65000000,'Ferrari_F40_LM.jpg','auction'),
+  car('ferrari-f50gt','Ferrari','F50 GT',1996,750,'Cupê',72000000,'Ferrari_F50_GT.jpg','auction'),
+  car('ferrari-enzo-fxx','Ferrari','Enzo FXX',2005,800,'Cupê',68000000,'Ferrari_Enzo_FXX.jpg','auction'),
+  car('ferrari-599xx','Ferrari','599XX',2010,730,'Cupê',38000000,'Ferrari_599XX.jpg','auction'),
+  car('ferrari-fxxk','Ferrari','FXX-K',2015,1050,'Cupê',90000000,'Ferrari_FXX-K.jpg','auction'),
+  car('ferrari-monza-sp2','Ferrari','Monza SP2',2019,810,'Barchetta',55000000,'Ferrari_Monza_SP2.jpg','auction'),
+  car('ferrari-sf90xx','Ferrari','SF90 XX Stradale',2023,1030,'Cupê',62000000,'Ferrari_SF90_XX_Stradale.jpg','auction'),
+  car('ferrari-daytona-sp3-competizione','Ferrari','Daytona SP3 Competizione',2024,840,'Barchetta',78000000,'Ferrari_Daytona_SP3.jpg','auction')
+);
+
 const NAMES = ['Lorena Rodrigues','Sophia Freitas','Rafael Nunes','Camila Prado','Diego Martins','Helena Costa',
   'Bruno Tavares','Marina Lopes','Caio Ribeiro','Patrícia Moura','André Farias','Bianca Teles','Otávio Reis','Juliana Melo'];
 
