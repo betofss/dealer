@@ -1,4 +1,4 @@
-const CACHE = 'stradale-shell-v1';
+const CACHE = 'stradale-shell-v2-auth';
 const CORE = ['./', './index.html', './style.css', './data.js', './vip-parts.js', './game.js', './cloud-sync.js', './player-auth.js', './community.js', './firebase-init.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
