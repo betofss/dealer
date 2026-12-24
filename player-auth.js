@@ -63,7 +63,7 @@
  window.addEventListener('online',()=>{if(pendingState&&!cloudConflict)flushSave();});setInterval(()=>{if(pendingState&&activeUid&&!cloudConflict)flushSave();},15000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushSave();});window.addEventListener('pagehide',()=>{flushSave();});
  if(!cloud||!cloud.auth||!cloud.db){showLoading('O serviço de autenticação está indisponível.');setStatus('Falha ao conectar ao Firebase. Atualize a página ou tente novamente mais tarde.');return;}
- async function withTimeout(promise,ms,stage){
+ async async function withTimeout(promise,ms,stage){
   let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>{const e=new Error('Tempo esgotado ao '+stage+'. Verifique as regras e a conexão do Firestore.');e.code='stradale/timeout';reject(e);},ms);})]);}finally{clearTimeout(timer);}
  }
  const bootstrapTasks=new Map();
