@@ -59,7 +59,7 @@ const worth = () => S.cash + S.stock.reduce((t, x) => t + itemValue(x,byId(x.id)
 const available = c => !isCarPass(c) && c.tag!=='auction' && isUnlocked(c);
 
 function makeClient() {
-  const tier=tierForWorth(),band=valueBand(tier),eligible=CARS.filter(c=>available(c)&&price(c)>=band[0]&&price(c)<=band[1]);
+  const tier=tierForWorth(),band=valueBand(tier-1),eligible=CARS.filter(c=>available(c)&&price(c)>=band[0]&&price(c)<=band[1]);
   const fallback=CARS.filter(c=>available(c)&&price(c)<=Math.max(180000,band[1]));
   const pool=eligible.length?eligible:fallback;let target;
   if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
@@ -174,7 +174,7 @@ const views = {
   },
   garagem() {
     return `<div class="row between"><h1>Garagem</h1><div class="row">${Object.entries(THEMES).map(([id,t]) => btn('theme',`${t[2] && !S.club ? '🔒 ' : ''}${t[0]}`,id,S.theme === id ? 'primary' : '')).join('')}</div></div>
-      <div class="garage" style="background:${THEMES[S.theme][1]}">${S.stock.length ? `<div class="grid">${S.stock.map(x => { const c = byId(x.id); return `<article class="card">${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<p>Custo ${money(x.cost)}<br>Valor atual <b>${money(price(c))}</b></p>${btn('quick',`Venda rápida ${money(round(price(c) * .92))}`,x.uid,'wide')}</article>`; }).join('')}</div>` : `<div class="card"><h2>Seu pátio está vazio</h2>${btn('go','Ir ao Mercado','mercado','primary')}</div>`}</div>`;
+      <div class="garage" style="background:${THEMES[S.theme][1]}">${S.stock.length ? `<div class="grid">${S.stock.map(x => { const c = byId(x.id); return `<article class="card">${photo(c)}<div class="brand">${c.brand}</div><h3>${c.model}</h3>${specs(c)}<p>Custo ${money(x.cost)}<br>Valor atual <b>${money(itemValue(x,c))}</b></p>${btn('quick',`Venda rápida ${money(round(itemValue(x,c) * .96))}`,x.uid,'wide')}</article>`; }).join('')}</div>` : `<div class="card"><h2>Seu pátio está vazio</h2>${btn('go','Ir ao Mercado','mercado','primary')}</div>`}</div>`;
   },
   chat() {
     const h = S.chats.find(x => x.id === chatId) || S.chats[0];
