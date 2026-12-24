@@ -79,7 +79,7 @@ function makeClient() {
   const pool=eligible.length?eligible:fallback;let target;
   if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&!isCarPass(c)&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
   if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
-  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
+  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+((S.business?.employees||[]).length*.02)+tier*.025);
   const mood=pick([[1.03,'Justo'],[1.08,'Na média'],[1.13,'Acima do mercado'],[1.19,'Colecionador'],[1.24,'Investidor']]);
   return {name:pick(NAMES),special,risk,target:target.id,tier,mood:mood[0]+(special?0.04:0),label:mood[1],cv:Math.floor(target.cv*.78/10)*10,year:target.year-int(0,3),min:Math.floor(p*.62/5000)*5000,max:Math.ceil(p*1.42/5000)*5000,body:Math.random()<.22?target.body:'',bonus:int(6,14),patience:int(3,4)};
 }
@@ -104,7 +104,9 @@ function sell(uid, value, risk, special, boosted) {
   S.stock.splice(i,1);
   const defaulted = Math.random() * 100 < risk;
   const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));
-  let received = defaulted ? round(value * .5) : round(value * (1 + allianceBonus / 100));
+  const marketingBonus=Math.max(0,Math.min(5,((Number(S.business?.marketing)||1)-1)*0.5));
+  const specializationBonus=Math.max(0,Math.min(3,(S.business?.specializations||[]).length*0.5));
+  let received = defaulted ? round(value * .5) : round(value * (1 + (allianceBonus+marketingBonus+specializationBonus) / 100));
   if (boosted && S.boost > 0) {
     S.boost--;
     if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
@@ -112,6 +114,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c);
+  if(window.STRADALE_RECORD_SEASON_ACTIVITY){window.STRADALE_RECORD_SEASON_ACTIVITY('sales',1);if(gain>0)window.STRADALE_RECORD_SEASON_ACTIVITY('profit',gain);if(c.tag==='pop')window.STRADALE_RECORD_SEASON_ACTIVITY('popular',1);if(Number(c.price)>=500000)window.STRADALE_RECORD_SEASON_ACTIVITY('luxury',1);}
   S.cash += received; S.profit += gain; S.sold++; S.soldValue = Math.max(0,Number(S.soldValue)||0) + received; S.bestSale=Math.max(Number(S.bestSale)||0,received); S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
@@ -229,7 +232,7 @@ const views = {
   eventos() {
     const clock=ms=>{if(ms<=0)return 'ENCERRADO';const total=Math.floor(ms/1000),h=Math.floor(total/3600),m=Math.floor(total%3600/60),s=total%60;return (h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');};
     const live=S.ferrariEvent?'<article class="card event"><h2>🏎️ Desafio Ferrari ATIVO</h2><p>Venda Ferraris antes do encerramento. Seu placar: '+S.ferrariEvent.playerSales+' · Concorrentes: '+S.ferrariEvent.botSales+'</p><h2 class="event-clock" data-countdown="'+S.ferrariEvent.endsAt+'">'+clock(S.ferrariEvent.endsAt-Date.now())+'</h2><b>Tempo restante</b></article>':'<article class="card event"><h2>Eventos surpresa</h2><p>Próximo evento em aproximadamente '+Math.max(1,Math.ceil((S.nextEventAt-Date.now())/60000))+' minutos.</p></article>';
-    const configured=(window.DEALER_EVENTS||[]).filter(ev=>ev.enabled!==false).map(ev=>{const n=Number(S.eventProgress[ev.id])||0,goal=Math.max(1,Number(ev.goal)||1),done=S.eventClaimed.includes(ev.id),start=Number(ev.startsAt)||0,end=Number(ev.endsAt)||0,remaining=end-Date.now(),status=done?'Prêmio recebido':start>Date.now()?'Começa em breve':end&&remaining<=0?'Encerrado':n>=goal?'Meta concluída':'Em andamento',targets=(ev.targetVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', '),rewards=[ev.rewardCash?money(ev.rewardCash):'',ev.rewardFrags?ev.rewardFrags+' fragmentos':'',ev.rewardPistons?ev.rewardPistons+' pistões':'',(ev.rewardVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', ')].filter(Boolean).join(' · ');return '<article class="card event"><h2>'+esc(ev.title||'Evento especial')+'</h2><p>'+esc(ev.description||'')+'</p><p>Marca: '+esc(ev.brand||'Todas')+(targets?' · Modelos: '+esc(targets):'')+' · Progresso '+Math.min(n,goal)+'/'+goal+'</p><div class="bar"><i style="width:'+Math.min(100,n/goal*100)+'%"></i></div><b>'+status+'</b>'+(end&&remaining>0?'<h2 class="event-clock" data-countdown="'+end+'">'+clock(remaining)+'</h2><small>Tempo restante — conclua antes do prazo!</small>':start>Date.now()?'<p>Início: '+new Date(start).toLocaleString('pt-BR')+'</p>':'')+'<p>Recompensas: '+(rewards||'A definir')+'</p></article>';}).join('');
+    const configured=(window.DEALER_EVENTS||[]).filter(ev=>ev.enabled!==false).map(ev=>{const uid=window.PLAYER_USER?.uid,serverEvent=!!ev.kind,n=serverEvent?Number(ev.progressByUid?.[uid])||0:Number(S.eventProgress[ev.id])||0,goal=Math.max(1,Number(ev.goal)||1),done=serverEvent?(ev.completedBy||[]).includes(uid):S.eventClaimed.includes(ev.id),start=Number(ev.startsAt)||0,end=Number(ev.endsAt)||0,remaining=end-Date.now(),status=done?(serverEvent?'Objetivo concluído · pontos creditados':'Prêmio recebido'):start>Date.now()?'Começa em breve':end&&remaining<=0?'Encerrado':n>=goal?'Meta concluída':'Em andamento',targets=(ev.targetVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', '),rewards=[ev.rewardCash?money(ev.rewardCash):'',ev.rewardFrags?ev.rewardFrags+' fragmentos':'',ev.rewardPistons?ev.rewardPistons+' pistões':'',(ev.rewardVehicleIds||[]).map(id=>{const c=byId(id);return c?c.brand+' '+c.model:id;}).join(', '),ev.kind?(Number(ev.points||0)+' pontos de temporada'):''].filter(Boolean).join(' · ');return '<article class="card event"><h2>'+esc(ev.title||'Evento especial')+'</h2><p>'+esc(ev.description||'')+'</p><p>Marca: '+esc(ev.brand||'Todas')+(targets?' · Modelos: '+esc(targets):'')+' · Progresso '+Math.min(n,goal)+'/'+goal+'</p><div class="bar"><i style="width:'+Math.min(100,n/goal*100)+'%"></i></div><b>'+status+'</b>'+(end&&remaining>0?'<h2 class="event-clock" data-countdown="'+end+'">'+clock(remaining)+'</h2><small>Tempo restante — conclua antes do prazo!</small>':start>Date.now()?'<p>Início: '+new Date(start).toLocaleString('pt-BR')+'</p>':'')+'<p>Recompensas: '+(rewards||'A definir')+'</p></article>';}).join('');
     return live+configured+`<h1>Eventos</h1><p>O relógio é atualizado em tempo real. Complete os objetivos antes do prazo e confira os prêmios em dinheiro, pistões, fragmentos e veículos.</p><div class="grid">${Object.entries(COMPS).map(([id,e]) => `<article class="card event"><h2>${e.title}</h2><p>${e.text}</p>${standings(id).map((x,i) => `<div class="line"><span>${i + 1}º ${x[0]}<br>${x[1]} vendas</span><b>${e.prizes[i] ? money(e.prizes[i]) : ''}</b></div>`).join('')}</article>`).join('')}</div>`;
   },
   ranking() {
@@ -377,13 +380,13 @@ function recordConfiguredEventSale(vehicle){
  const brand=typeof vehicle==='string'?vehicle:vehicle&&vehicle.brand,vehicleId=typeof vehicle==='object'&&vehicle?vehicle.id:null;
  (window.DEALER_EVENTS||[]).forEach(ev=>{
   const targets=Array.isArray(ev.targetVehicleIds)?ev.targetVehicleIds:[];
-  if(ev.enabled===false||(ev.brand&&ev.brand!==brand)||(targets.length&&!targets.includes(vehicleId)))return;
+  if(ev.kind||ev.enabled===false||(ev.brand&&ev.brand!==brand)||(targets.length&&!targets.includes(vehicleId)))return;
   const now=Date.now();if((ev.startsAt&&now<Number(ev.startsAt))||(ev.endsAt&&now>Number(ev.endsAt)))return;
   if(S.eventClaimed.includes(ev.id))return;
   S.eventProgress[ev.id]=(Number(S.eventProgress[ev.id])||0)+1;const goal=Math.max(1,Number(ev.goal)||1);
   if(S.eventProgress[ev.id]>=goal){S.cash+=Number(ev.rewardCash)||0;S.frags+=Number(ev.rewardFrags)||0;S.pist+=Number(ev.rewardPistons)||0;
    (ev.rewardVehicleIds||[]).forEach(id=>{const car=byId(id);if(car){addCar(id,0,{eventReward:true,auctionOnly:car.tag==='auction'});if(!S.collection.includes(id))S.collection.push(id);}});
-   S.eventClaimed.push(ev.id);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
+   S.eventClaimed.push(ev.id);if(window.STRADALE_RECORD_SEASON_ACTIVITY)window.STRADALE_RECORD_SEASON_ACTIVITY('events',1);toast('🏆 Evento '+(ev.title||'especial')+' concluído! Recompensas recebidas.');
   }
  });
 }

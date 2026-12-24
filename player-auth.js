@@ -15,6 +15,7 @@
   let lastSavedAt = 0;
   let cloudRevision = 0;
   let cloudConflict = false;
+  let unsubscribePlayer = null;
 
   window.PLAYER_USER = null;
   window.HAS_GUEST_BACKUP = false;
@@ -123,6 +124,19 @@
     return saveQueue;
   }
 
+  window.playerCloudFlush = async () => { if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); await flushSave(); if (cloudConflict) throw new Error('Sincronização em conflito. Recarregue a página antes de operar.'); };
+  window.playerCloudReload = async () => {
+    if (!activeUid) return false;
+    const snap = await cloud.db.collection('players').doc(activeUid).get();
+    if (!snap.exists || !snap.data().state) return false;
+    cloudRevision = Number(snap.data().revision || 0);
+    pendingState = null;
+    cloudConflict = false;
+    window.S = { ...window.S, ...snap.data().state };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
+    return true;
+  };
+
   window.playerCloudSave = state => {
     if (!activeUid || loading) return;
     try { pendingState = cloneState(state); }
@@ -142,6 +156,7 @@
 
   cloud.auth.onAuthStateChanged(async user => {
     clearTimeout(saveTimer);
+    if (unsubscribePlayer) { unsubscribePlayer(); unsubscribePlayer = null; }
     activeUid = user ? user.uid : null;
     window.PLAYER_USER = user || null;
     pendingState = null;
@@ -185,6 +200,21 @@
     } finally {
       loading = false;
     }
+
+    unsubscribePlayer = cloud.db.collection('players').doc(user.uid).onSnapshot(remote => {
+      if (!remote.exists || activeUid !== user.uid) return;
+      const data = remote.data() || {}, revision = Number(data.revision || 0);
+      if (pendingState && revision !== cloudRevision) {
+        cloudConflict = true;
+        setStatus('⚠️ O servidor atualizou seu progresso em outra operação. Recarregue para sincronizar antes de continuar.');
+        return;
+      }
+      cloudRevision = revision;
+      if (data.state && !pendingState) {
+        window.S = { ...window.S, ...data.state };
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
+      }
+    }, error => console.warn('Sincronização em tempo real indisponível.', error));
 
     try {
       const lb = await cloud.db.collection('leaderboard').orderBy('elo', 'desc').limit(50).get();

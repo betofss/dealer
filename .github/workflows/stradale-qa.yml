@@ -1,0 +1,32 @@
+name: STRADALE QA
+on:
+  pull_request:
+  push:
+    branches: [main, feat/stradale-global-systems-qa]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax checks
+        run: |
+          node --check game.js
+          node --check community.js
+          node --check cloud-sync.js
+          node --check player-auth.js
+          node --check server-systems.js
+          node --check admin.js
+          node --check functions/index.js
+          node --check functions/domain.js
+          node --check functions/emulator/qa.js
+      - name: Domain tests
+        working-directory: functions
+        run: |
+          npm install
+          npm test
+          npm run lint
+      - name: Firebase emulator end-to-end QA
+        run: npx --yes firebase-tools@13 emulators:exec --project dealer-game-dc61a --only auth,firestore,functions "cd functions && npm run test:emulator"

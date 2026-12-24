@@ -2,8 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.uid == "x30qwCumZybB9E2C2T2MocohrOA2"; }
-
+    function isAdmin() { return signedIn() && (request.auth.uid == "x30qwCumZybB9E2C2T2MocohrOA2" || request.auth.token.admin == true); }
     match /public/{docId} {
       allow read: if docId == "game";
       allow create, update, delete: if isAdmin();
@@ -17,31 +16,34 @@ service cloud.firestore {
       allow read, create, update: if (signedIn() && request.auth.uid == userId) || isAdmin();
       allow delete: if false;
     }
-    match /alliances/{allianceId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if signedIn() && (resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.memberUids);
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    match /bankLoans/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
     }
-    match /allianceApplications/{applicationId} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    match /bankInvestments/{investmentId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
     }
-    match /globalAuctions/{auctionId} {
+    match /npcDealers/{dealerId} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.sellerUid == request.auth.uid;
-      allow update: if signedIn() && (resource.data.sellerUid == request.auth.uid || request.auth.uid in request.resource.data.bidderUids);
-      allow delete: if signedIn() && resource.data.sellerUid == request.auth.uid;
+      allow write: if false;
+    }
+    match /npcListings/{listingId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /serverConfig/{configId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow write: if false;
     }
     match /playerProfiles/{uid} {
       allow read: if true;
       allow create, update: if signedIn() && request.auth.uid == uid;
       allow delete: if false;
-    }
-    match /seasons/{seasonId} {
-      allow read: if true;
-      allow write: if isAdmin();
     }
     match /{document=**} { allow read, write: if false; }
   }
