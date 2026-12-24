@@ -20,7 +20,9 @@
 - Cadastro e login utilizam Firebase Authentication. Senhas nunca são gravadas no Firestore.
 - No primeiro cadastro, é criado `playerProfiles/{uid}` e um documento `players/{uid}` com estado inicial. A criação do perfil é idempotente; o carregamento do ranking é auxiliar e não deve impedir a entrada no jogo.
 - O progresso existente é carregado exclusivamente pelo UID autenticado. Uma conta nova não importa o estado local de outro jogador.
-- O cache local usa uma chave por UID como cópia auxiliar; o Firestore continua sendo a fonte persistente da conta.
+- O Firebase Auth usa persistência `NONE`: cada abertura da página começa desconectada e exige novo login.
+- O progresso, veículos, recursos, inventário, estado da concessionária e compras virtuais são persistidos no Firestore por UID. Não há cópia local do progresso; o `localStorage` é usado apenas para lembrar se a apresentação inicial já foi concluída.
+- Compras virtuais da loja e colecionáveis geram registros em `purchaseLedger/{uid}/entries`, legíveis apenas pelo próprio jogador e gravados pelas Cloud Functions.
 - Para redefinição de senha, o jogador pode usar o fluxo de recuperação do Firebase quando essa opção for adicionada à interface.
 
 ## Regras de acesso

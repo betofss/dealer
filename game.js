@@ -27,7 +27,7 @@ function weekKey() {
 }
 
 /* ---------- Estado e gravação ---------- */
-const SAVE = 'garagem44-v1', WEEK = 7 * 864e5;
+const WEEK = 7 * 864e5;
 const fresh = () => ({
   cash:120000, pist:200, stock:[], fav:[], trophies:0, claimed:[], club:false, pass:false,
   ipva:3, boost:3, undo:5, frags:0, seller:false, sold:0, profit:0, defaults:0, best:0, brands:{},
@@ -41,7 +41,7 @@ Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { 
 S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.vipActive=!!S.vipActive; S.vipRewardLevel=Number(S.vipRewardLevel)||0; S.eventProgress=S.eventProgress||{}; S.eventClaimed=Array.isArray(S.eventClaimed)?S.eventClaimed:[]; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
 let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const order={price:(a,b)=>price(a)-price(b),deal:(a,b)=>(price(b)-b.price)-(price(a)-a.price),cv:(a,b)=>(b.cv||0)-(a.cv||0),fav:(a,b)=>Number(S.fav.includes(b.id))-Number(S.fav.includes(a.id))};
-const save = () => { const uid=window.PLAYER_USER&&window.PLAYER_USER.uid; if(!uid)return; try { localStorage.setItem(`${SAVE}:${uid}`, JSON.stringify(S)); } catch { /* cache local opcional */ } if(window.playerCloudSave)window.playerCloudSave(S); };
+const save = () => { if(!window.PLAYER_USER||!window.PLAYER_USER.uid)return; if(window.playerCloudSave)window.playerCloudSave(S); };
 window.createFreshPlayerState = () => fresh();
 
 /* ---------- Economia ---------- */
@@ -542,7 +542,7 @@ document.addEventListener('keydown', e => {
 });
 function enableDrag() {
   const el = $('#client'); let start = null, dx = 0;
-  el.onpointerdown = e => { if (!e.target.closest('button,a')) { start = e.clientX; dx = 0; el.setPointerCapture(e.pointerId); } };
+  el.onpointerdown = e => { const target=e&&e.target;if(!target||typeof target.closest!=='function')return; if (!target.closest('button,a')) { start = e.clientX; dx = 0; el.setPointerCapture(e.pointerId); } };
   el.onpointermove = e => { if (start !== null) { dx = e.clientX - start; el.style.transform = `translateX(${dx}px) rotate(${dx / 35}deg)`; } };
   el.onpointerup = () => { if (start === null) return; start = null; el.style.transform = ''; if (dx > 110) act.accept(); else if (dx < -110) act.dismiss(); };
   el.onpointercancel = () => { start = null; el.style.transform = ''; };
