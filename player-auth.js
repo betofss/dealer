@@ -74,6 +74,10 @@
     } catch (e) { console.warn('Perfil não pôde ser carregado para o ranking.', e); }
     const elo = Math.max(600, Number(snapshot.elo || 1000));
     const profit = Math.max(0, Number(snapshot.profit || 0));
+    const inventory = Array.isArray(snapshot.stock) ? snapshot.stock : [];
+    const stockValue = inventory.reduce((sum, item) => sum + Math.max(0, Number(item.cost || 0)), 0);
+    const worth = Math.max(0, Number(snapshot.cash || 0)) + stockValue;
+    const division = elo >= 2400 ? 'Global · Mundo' : elo >= 2100 ? 'Diamante · Continente' : elo >= 1800 ? 'Platina · País' : elo >= 1500 ? 'Ouro · Estado' : elo >= 1200 ? 'Prata · Cidade' : 'Bronze · Bairro';
     const sold = Math.max(0, Number(snapshot.sold || 0));
     const thresholds = [0,50000,150000,350000,700000,1200000,2000000,3500000,6000000,10000000,18000000,30000000,50000000,80000000,120000000,180000000,260000000,360000000,500000000,700000000,950000000,1300000000,1800000000,2500000000,3500000000,5000000000,7000000000,10000000000,15000000000,22000000000,32000000000];
     const level = Math.max(1, Math.min(30, thresholds.filter(x => profit + sold * 2500 >= x).length));
@@ -84,10 +88,12 @@
       dealerName: playerProfile.dealerName || '',
       logoUrl: playerProfile.logoUrl || '',
       allianceId: playerProfile.allianceId || null,
-      elo, level,
-      worth: Math.max(0, Number(snapshot.cash || 0)) + (Array.isArray(snapshot.stock) ? snapshot.stock.reduce((sum, item) => sum + Math.max(0, Number(item.cost || 0)), 0) : 0),
-      salesValue: Math.max(0, Number(snapshot.soldValue || snapshot.profit || 0)),
+      elo, division, level, worth,
+      salesValue: Math.max(0, Number(snapshot.soldValue || 0)),
       sales: sold,
+      bestSale: Math.max(0, Number(snapshot.bestSale || 0)),
+      bestProfit: Math.max(0, Number(snapshot.best || 0)),
+      stockCount: inventory.length,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
     lastSavedAt = Date.now();
