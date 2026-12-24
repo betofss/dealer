@@ -18,7 +18,7 @@
 ## Fluxo de entrada dos jogadores
 - A aplicação começa na apresentação e no formulário de cadastro/login; a interface do jogo permanece oculta até o Firebase confirmar a sessão e o Firestore carregar ou criar o progresso.
 - Cadastro e login utilizam Firebase Authentication. Senhas nunca são gravadas no Firestore.
-- No primeiro cadastro, é criado `playerProfiles/{uid}` e um documento `players/{uid}` com estado inicial.
+- No primeiro cadastro, é criado `playerProfiles/{uid}` e um documento `players/{uid}` com estado inicial. A criação do perfil é idempotente; o carregamento do ranking é auxiliar e não deve impedir a entrada no jogo.
 - O progresso existente é carregado exclusivamente pelo UID autenticado. Uma conta nova não importa o estado local de outro jogador.
 - O cache local usa uma chave por UID como cópia auxiliar; o Firestore continua sendo a fonte persistente da conta.
 - Para redefinição de senha, o jogador pode usar o fluxo de recuperação do Firebase quando essa opção for adicionada à interface.

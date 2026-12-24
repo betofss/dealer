@@ -1,56 +1,105 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && (request.auth.uid == "x30qwCumZybB9E2C2T2MocohrOA2" || request.auth.token.admin == true); }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.uid == "x30qwCumZybB9E2C2T2MocohrOA2" ||
+        request.auth.token.admin == true
+      );
+    }
+
+    // Catálogo e configurações públicas do jogo.
     match /public/{docId} {
-      allow read: if docId == "game";
+      allow get: if docId == "game";
+      allow list: if false;
       allow create, update, delete: if isAdmin();
     }
-    match /leaderboard/{userId} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == userId;
+
+    // Perfil público: a leitura permite exibir concessionárias e ranking.
+    // Cada conta só pode criar/editar o próprio perfil, inclusive perfis antigos
+    // que precisem ser inicializados após a atualização.
+    match /playerProfiles/{uid} {
+      allow get, list: if true;
+      allow create, update: if owns(uid);
       allow delete: if false;
     }
-    match /players/{userId} {
-      allow read, create, update: if (signedIn() && request.auth.uid == userId) || isAdmin();
+
+    // Progresso privado e isolado por UID.
+    match /players/{uid} {
+      allow get: if owns(uid) || isAdmin();
+      allow list: if false;
+      allow create, update: if owns(uid) || isAdmin();
       allow delete: if false;
     }
+
+    // Ranking: usuários autenticados podem consultar; cada um grava seu próprio registro.
+    match /leaderboard/{uid} {
+      allow get, list: if signedIn();
+      allow create, update: if owns(uid);
+      allow delete: if false;
+    }
+
+    // Dados financeiros e sistemas gerenciados pelo servidor.
     match /bankLoans/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow get, list: if owns(uid);
       allow write: if false;
     }
-    match /bankInvestments/{investmentId} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    match /bankInvestments/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
       allow write: if false;
     }
-    match /npcDealers/{dealerId} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    match /npcDealers/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
       allow write: if false;
     }
     match /npcListings/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow get, list: if owns(uid);
       allow write: if false;
     }
-    match /npcFactions/{factionId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
-    match /npcFactionMembers/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
-    match /npcFactionMissionClaims/{claimId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
-    match /soloAuctions/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
-    match /soloAuctionBids/{bidId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
-    match /npcContracts/{contractId} { allow read: if signedIn() && resource.data.uid == request.auth.uid; allow write: if false; }
-    match /serverConfig/{configId} {
-      allow read: if signedIn();
+    match /npcFactions/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
       allow write: if false;
     }
-    match /seasons/{seasonId} {
-      allow read: if true;
+    match /npcFactionMembers/{uid} {
+      allow get, list: if owns(uid);
       allow write: if false;
     }
-    match /playerProfiles/{uid} {
-      allow read: if true;
-      allow create, update: if signedIn() && request.auth.uid == uid;
-      allow delete: if false;
+    match /npcFactionMissionClaims/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
     }
-    match /{document=**} { allow read, write: if false; }
+    match /soloAuctions/{uid} {
+      allow get, list: if owns(uid);
+      allow write: if false;
+    }
+    match /soloAuctionBids/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+    match /npcContracts/{id} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+    match /serverConfig/{id} {
+      allow get, list: if signedIn();
+      allow write: if false;
+    }
+    match /seasons/{id} {
+      allow get, list: if true;
+      allow write: if false;
+    }
+
+    // Negar explicitamente tudo que não estiver listado acima.
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }
