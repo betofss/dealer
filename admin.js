@@ -11,7 +11,7 @@
     $("#catalogSummary").textContent=state.vehicles.length+" veículos publicados · "+state.vehicles.filter(v=>v.tag==="pass"||v.tag==="frag").length+" exclusivos · "+visible.length+" exibidos";
     $("#vehicleRows").innerHTML=visible.map(v=>"<tr><td><b>"+esc(v.brand)+" "+esc(v.model)+"</b><br><small>"+esc(v.id)+"</small></td><td>"+esc(v.category||v.body)+"</td><td>R$ "+Number(v.price||0).toLocaleString("pt-BR")+"</td><td><button data-edit='"+esc(v.id)+"'>Editar</button><button class='ghost' data-delete='"+esc(v.id)+"'>Excluir</button></td></tr>").join("");
     $("#marketRows").innerHTML=Object.entries(state.market?.trends||{}).map(([id,n])=>"<p><b>"+esc(id)+"</b>: "+(Number(n)*100).toFixed(1)+"%</p>").join("")||"<p>Nenhuma tendência personalizada.</p>";
-    $("#categoryRows").innerHTML=(state.categories||[]).map((name,i)=>"<div class=\\"category-admin-row\\"><b>"+esc(name)+"</b><button type=\\"button\\" class=\\"ghost\\" data-category-delete=\\""+i+"\\">Remover</button></div>").join("")||"<p>Nenhuma categoria cadastrada.</p>";
+    $("#categoryRows").innerHTML=(state.categories||[]).map((name,i)=>`<div class="category-admin-row"><b>${esc(name)}</b><button type="button" class="ghost" data-category-delete="${i}">Remover</button></div>`).join("")||"<p>Nenhuma categoria cadastrada.</p>";
     $("#settingsForm").elements.dailySalesLimit.value=state.settings?.dailySalesLimit??50;
   }
   async function publish(patch){try{await ref.set({...patch,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("Alterações publicadas para todos os jogadores.");}catch(e){status("Falha ao publicar: "+e.message);}}
