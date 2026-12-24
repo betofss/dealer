@@ -17,14 +17,14 @@
  async function render(){
   nav();const main=$('#main');if(!main||!user())return;
   const uid=user().uid,state=window.S||{};
-  const [loan,npc,season,game,profile]=await Promise.all([
+  const [loan,npcInitial,season,gameInitial,profile]=await Promise.all([
    db.collection('bankLoans').doc(uid).get(),
    db.collection('npcListings').doc('current').get(),
    db.collection('seasons').doc(uid).get(),
    db.collection('public').doc('game').get(),
    db.collection('playerProfiles').doc(uid).get()
   ]);
-  const offers=npc.data()?.offers||[],stats=season.data()?.stats||{};
+  let npc=npcInitial,game=gameInitial;\n  if(!(npc.data()?.offers||[]).some(x=>Number(x.endsAt)>Date.now())){await call('refreshNpcMarket',{});npc=await db.collection('npcListings').doc('current').get();}\n  if(!(game.data()?.rotatingEvents||[]).some(x=>Number(x.endsAt)>Date.now())){await call('refreshSoloEvents',{});game=await db.collection('public').doc('game').get();}\n  const offers=npc.data()?.offers||[],stats=season.data()?.stats||{};
   const points=Number(stats.sales||0)*10+Math.floor(Number(stats.profit||0)/1000)+Number(stats.events||0)+Number(stats.npc||0)*15;
   let body='';
   if(tab==='home')body='<h2>Sua garagem, seu ritmo</h2><p>Caixa: '+money(state.cash)+' · Veículos em estoque: '+(state.stock||[]).length+'</p><p>Negocie com concessionárias controladas pelo jogo, expanda seu negócio e dispute temporadas contra rivais NPC.</p><h3>Eventos ativos</h3>'+((game.data()?.rotatingEvents||[]).map(e=>'<article class="card"><b>'+esc(e.title)+'</b><p>'+esc(e.description)+'</p><p>Seu progresso: '+Number(e.progressByUid?.[uid]||0)+'/'+Number(e.goal||1)+'</p></article>').join('')||'Os próximos desafios estão sendo preparados.')+'<h3>Sua vitrine</h3>'+((profile.data()?.showcase||[]).map(x=>'<span class="badge">'+esc(x.kind)+' · '+esc(x.id)+'</span> ').join('')||'Adquira colecionáveis para exibir no perfil.');
