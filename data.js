@@ -3,7 +3,7 @@
 const car = (id, brand, model, year, cv, body, price, file, tag = '') =>
   ({ id, brand, model, year, cv, body, price, file, tag });
 
-const CARS = [
+const CARS = window.CARS = [
   car('golf','Volkswagen','Golf 1.4',2003,75,'Hatch',30000,'2003_Volkswagen_Golf_Match_-_1390cc_1.4_(75PS)_Petrol_-_Reflex_Silver_-_02-2025,_Front.jpg','pop'),
   car('uno','Fiat','Uno 1.4 Attractive',2011,88,'Hatch',32000,'2011_Fiat_Uno_1.4_Attractive.jpg','pop'),
   car('fusca','Volkswagen','Fusca',1966,46,'Sedã',35000,'VW_Käfer_Baujahr_1966.jpg','pop'),
