@@ -353,10 +353,10 @@ const act = {
   undo() { if (!S.last || (!S.club && !S.undo)) return; if (!S.club) S.undo--; S.client = S.last; S.last = null; render(); },
   fav(id) { S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav,id]; render(); },
   buy(id) {
-    const c = byId(id), cost = price(c);
-    if (c.tag === 'frag') { if (S.frags < 6) return; S.frags -= 6; addCar(id,0); }
-    else { if (!available(c) || S.cash < cost) return; S.cash -= cost; addCar(id,cost); }
-    toast(`${name(c)} entrou no estoque.`); render();
+    const c=byId(id);if(!c)return;
+    if(c.tag==='frag'){if(S.frags<6)return;S.frags-=6;addCar(id,0);}
+    else {const cost=isCarPass(c)?(Number(c.carpassPrice)||round(price(c)*(c.carpassDiscount?1-c.carpassDiscount:.82))):price(c);if(isCarPass(c)&&!S.pass)return;if((!isCarPass(c)&&!available(c))||S.cash<cost)return;S.cash-=cost;addCar(id,cost);}
+    toast(name(c)+' entrou no estoque.');render();
   },
   buyneg(id) { const c = byId(id); if (S.cash < price(c)) return; S.cash -= price(c); const x = addCar(id,price(c)); render(); openNegotiation(x.uid); },
   choose(v) { N.uid = +v; N.price = round(price(byId(S.stock.find(x => x.uid === N.uid).id)) * 1.08); N.counter = 0; N.speech = ''; drawNegotiation(); },
@@ -373,6 +373,10 @@ const act = {
   },
   counter() { finishNegotiation(N.counter); },
   quick(v) { const x=S.stock.find(i=>i.uid===+v);if(!x||x.auctionOnly)return;const margin=S.staff.some(s=>s.role==='Especialista em estética')?.98:.96,p=round(itemValue(x,byId(x.id))*margin);if(sell(x.uid,p,0,false,false)){S.chats=S.chats.filter(h=>h.uid!==x.uid);render();} },
+  detail(v){detailingModal(v);},
+  paint(v,color){const x=S.stock.find(i=>i.uid===Number(v));if(!x)return;const c=byId(x.id),cost=round(price(c)*.025);if(S.cash<cost)return toast('Caixa insuficiente para a pintura.');S.cash-=cost;x.paint=color||'Rosso Corsa';x.condition=Math.min(20,(x.condition||0)+2);toast('Pintura aplicada por '+money(cost)+'.');closeModal();render();},
+  polish(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x)return;const c=byId(x.id),cost=round(price(c)*.012);if(S.cash<cost)return toast('Caixa insuficiente para o polimento.');if((x.condition||0)>=20)return toast('Este veículo já está no acabamento máximo.');S.cash-=cost;x.condition=Math.min(20,(x.condition||0)+3);toast('Polimento concluído. +3% de valorização.');closeModal();render();},
+  auctionSell(v){const x=S.stock.find(i=>i.uid===Number(v));if(!x||!x.auctionOnly)return;const c=byId(x.id),roll=Math.random(),mult=roll<.55?rand(1.1,1.8):roll<.88?rand(1.8,4):roll<.98?rand(4,8):rand(8,15),amount=round(price(c)*mult);S.stock=S.stock.filter(i=>i.uid!==x.uid);S.cash+=amount;S.profit+=amount-(x.cost||0);S.sold++;S.auctionHistory.unshift({model:name(c),amount,day:dateKey(),multiplier:mult});S.auctionHistory=S.auctionHistory.slice(0,30);toast('Leilão encerrado em '+money(amount)+' ('+Math.round(mult*100)+'% da referência).');render();},
   theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
   newchat() {
     if (!S.stock.length) return toast('Compre um carro primeiro.');
