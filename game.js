@@ -520,8 +520,8 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const target=e&&e.target;if(!target)return;
   if(target.closest&&target.closest('#inGameSiteForm')){const f=document.querySelector('#inGameSiteForm'),v=Object.fromEntries(new FormData(f).entries()),p=document.querySelector('#inGameSitePreview');if(p){p.style.setProperty('--accent',v.accent||'#dce63e');p.style.backgroundImage=v.bannerImage?'linear-gradient(110deg,#09231be8,#1d483a80),url('+JSON.stringify(v.bannerImage)+')':'linear-gradient(120deg,#0b211b,#163b31)';p.innerHTML='<h1>'+esc(v.bannerTitle||'Sua vitrine')+'</h1><p>'+esc(v.bannerText||'')+'</p><b>'+esc(v.announcement||'')+'</b>';}}
-  if (e.target.id === 'slider') { N.price = +e.target.value; updateNegotiation(); }
-  if (e.target.id === 'search') { filter.q = e.target.value; $('#cars').innerHTML = marketCards(); }
+  if (target.id === 'slider') { N.price = +target.value; updateNegotiation(); }
+  if (target.id === 'search') { filter.q = target.value; $('#cars').innerHTML = marketCards(); }
 });
 document.addEventListener('change', e => {
   const target=e&&e.target;if(!target)return;
