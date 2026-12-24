@@ -1,5 +1,6 @@
 'use strict';
 const admin=require('firebase-admin');
+const {getFirestore,FieldValue}=require('firebase-admin/firestore');
 const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const {onSchedule}=require('firebase-functions/v2/scheduler');
 const {setGlobalOptions}=require('firebase-functions/v2');
@@ -7,7 +8,7 @@ const D=require('./domain');
 const BASE_CATALOG=require('./catalog');
 admin.initializeApp();
 setGlobalOptions({region:'southamerica-east1',maxInstances:20});
-const db=admin.firestore(),Field=admin.firestore.FieldValue;
+const db=getFirestore(),Field=FieldValue;
 const ADMIN_UID='x30qwCumZybB9E2C2T2MocohrOA2';
 const fail=(code,msg)=>{throw new HttpsError(code,msg);};
 function actor(req){if(!req.auth)fail('unauthenticated','Entre na sua conta para continuar.');return req.auth.uid;}
