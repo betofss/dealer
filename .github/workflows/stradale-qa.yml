@@ -2,7 +2,7 @@ name: STRADALE QA
 on:
   pull_request:
   push:
-    branches: [main, feat/stradale-global-systems-qa]
+    branches: [main, feat/stradale-global-systems-qa, feat/stradale-solo-systems-complete-qa]
 jobs:
   test:
     runs-on: ubuntu-latest
