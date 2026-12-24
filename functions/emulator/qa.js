@@ -91,10 +91,16 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('recordSeasonActivity',player.idToken,{kind:'profit',amount:100000});
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
  await db.collection('seasons').doc(uid).update({endsAt:Date.now()-1});
+ const seasonCashBefore=(await db.collection('players').doc(uid).get()).data().state.cash;
+ const seasonPistBefore=(await db.collection('players').doc(uid).get()).data().state.pist;
  const settlement=await invoke('settleSoloSeasonNow',player.idToken,{});
  assert.equal(settlement.settled,true);
  assert.ok(settlement.reward>=100000);
  assert.equal((await db.collection('seasons').doc(uid).get()).data().status,'completed');
+ const seasonStateAfter=(await db.collection('players').doc(uid).get()).data().state;
+ assert.equal(seasonStateAfter.cash,seasonCashBefore+settlement.reward);
+ assert.equal(seasonStateAfter.pist,seasonPistBefore+50);
+ assert.ok((await db.collection('seasons').doc(uid+'-'+(await db.collection('seasons').doc(uid).get()).data().startsAt).get()).exists);
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:1});
  assert.equal((await db.collection('seasons').doc(uid).get()).data().stats.sales,1);
 
