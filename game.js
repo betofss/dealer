@@ -147,10 +147,14 @@ const views = {
       <div class="row between" style="margin-top:18px">${btn('dismiss','← Dispensar')}<small>Arraste ou use as setas</small>${btn('accept','Aceitar →','','primary')}</div></div>`;
   },
   mercado() {
-    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = [...new Set([...(window.DEALER_CATEGORIES||[]),'Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos',...CARS.map(c=>c.category).filter(Boolean)])];
-    return `<h1>Mercado</h1><div class="category-strip">${['Todas',...categories].map(c => `<button data-a="category" data-v="${c === 'Todas' ? '' : c}" class="category-chip ${filter.category === (c === 'Todas' ? '' : c) ? 'selected' : ''}">${c}</button>`).join('')}</div><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
-      <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
-      <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
+    const tabs=[['mercado','🚗 Mercado'],['estoque','🏠 Estoque'],['carpass','👑 CarPass']];
+    const nav='<div class="market-tabs">'+tabs.map(([id,label])=>'<button data-a="marketTab" data-v="'+id+'" class="'+(marketTab===id?'active':'')+'">'+label+'</button>').join('')+'</div>';
+    if(marketTab==='estoque')return nav+stockPanel();
+    if(marketTab==='carpass')return nav+carpassPanel();
+    const bodies=[...new Set(CARS.filter(c=>!isCarPass(c)&&c.tag!=='auction'&&isUnlocked(c)).map(c=>c.body))];
+    const categories=[...new Set([...(window.DEALER_CATEGORIES||[]),'Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs',...CARS.filter(c=>!isCarPass(c)&&c.tag!=='auction').map(c=>c.category).filter(Boolean)])];
+    const site=window.DEALER_SITE||{};
+    return (site.bannerTitle?'<section class="site-banner" style="--site-accent:'+esc(site.accent||'#dce63e')+'"><small>STRADALE / CONCESSIONÁRIA</small><h1>'+esc(site.bannerTitle)+'</h1><p>'+esc(site.bannerText||'Encontre seu próximo ícone automotivo.')+'</p></section>':'')+nav+'<h1>Mercado</h1><div class="category-strip">'+['Todas',...categories].map(c=>'<button data-a="category" data-v="'+(c==='Todas'?'':c)+'" class="category-chip '+(filter.category===(c==='Todas'?'':c)?'selected':'')+'">'+esc(c)+'</button>').join('')+'</div><div class="row market-filters" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="'+esc(filter.q)+'"><select id="body"><option value="">Todas as carrocerias</option>'+bodies.map(b=>'<option '+(filter.body===b?'selected':'')+'>'+esc(b)+'</option>').join('')+'</select><select id="sort">'+[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t])=>'<option value="'+v+'" '+(filter.sort===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div><div class="grid" id="cars">'+marketCards()+'</div>';
   },
   carpass() {
     const premium = CARS.filter(c => c.tag === 'pass' || c.tag === 'frag' || c.category === 'CarPass');
