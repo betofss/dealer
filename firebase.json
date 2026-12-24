@@ -18,6 +18,9 @@
     },
     "ui": {
       "enabled": false
+    },
+    "pubsub": {
+      "port": 8085
     }
   }
 }
