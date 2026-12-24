@@ -112,7 +112,7 @@ function sell(uid, value, risk, special, boosted) {
   const gain = received - item.cost;
   if(S.ferrariEvent&&c.brand==='Ferrari')S.ferrariEvent.playerSales=(S.ferrariEvent.playerSales||0)+1;
   recordConfiguredEventSale(c.brand);
-  S.cash += received; S.profit += gain; S.sold++; S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
+  S.cash += received; S.profit += gain; S.sold++; S.soldValue = Math.max(0,Number(S.soldValue)||0) + received; S.elo=Math.max(600,Number(S.elo||1000)+Math.max(-12,Math.min(28,Math.round(gain/Math.max(1,item.cost)*18)+(special?5:0)))); S.best = Math.max(S.best, gain);
   S.trophies += special ? 3 : 1; S.brands[c.brand] = (S.brands[c.brand] || 0) + 1;
   S.comp.day.n++; S.comp.week.n++; if (c.tag === 'pop') S.comp.pop.n++;
   if (defaulted) S.defaults++;
