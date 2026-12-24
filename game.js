@@ -138,7 +138,7 @@ function shell() {
   $('#nav').innerHTML = `<div class="logo"><span>S</span>${esc((window.DEALER_SITE||{}).brandName||'STRADALE')}</div>
     <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('colecoes','🏆 Coleções')}${link('garagem','🏠 Estoque',S.stock.length)}${link('estetica','✨ Estética')}${link('leilao','🔨 Leilões')}${link('vip','👑 VIP')}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
-    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${btn('account','🔐 Entrar / Conta')}${window.PLAYER_USER&&window.PLAYER_USER.uid==='x30qwCumZybB9E2C2TMyocohrOA2'?link('editor','🧩 Editor visual'):''}<a class="nav" href="./admin.html">🛠️ Administração / Entrar</a>`;
+    <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${btn('account','🔐 Entrar / Conta')}<a class="nav" href="./admin.html">🛠️ Painel ADM / GM</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
   $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) +
     btn('track','🏆 Prêmios') + btn('account',window.PLAYER_USER?'👤 '+(window.PLAYER_USER.email||'Conta'):'🔐 Entrar','','') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
