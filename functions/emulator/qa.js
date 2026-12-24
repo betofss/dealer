@@ -35,7 +35,8 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('placeSoloAuctionBid',player.idToken,{lotId:lot.id,amount:bid});
  assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+lot.id).get()).data().reserved,bid);
  const cashAfterBid=(await db.collection('players').doc(uid).get()).data().state.cash;
- await db.collection('soloAuctions').doc('active').update({lots:auction.lots.map(x=>x.id===lot.id?{...x,endsAt:Date.now()-1}:x)});
+ const auctionAfterBid=(await db.collection('soloAuctions').doc('active').get()).data();
+ await db.collection('soloAuctions').doc('active').update({lots:auctionAfterBid.lots.map(x=>x.id===lot.id?{...x,endsAt:Date.now()-1}:x)});
  await invoke('settleSoloAuctionLot',player.idToken,{lotId:lot.id});
  state=(await db.collection('players').doc(uid).get()).data().state;
  assert.ok(state.stock.some(x=>x.auctionPurchase));
@@ -43,7 +44,8 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const secondLot=auction.lots[1],secondBid=Math.ceil(secondLot.currentBid*1.05),cashBeforeSecond=(await db.collection('players').doc(uid).get()).data().state.cash;
  await invoke('placeSoloAuctionBid',player.idToken,{lotId:secondLot.id,amount:secondBid});
  const afterSecondBid=(await db.collection('players').doc(uid).get()).data().state.cash;
- await db.collection('soloAuctions').doc('active').update({lots:auction.lots.map(x=>x.id===secondLot.id?{...x,currentBid:secondBid,highestBidder:'npc',highestUid:null,lastPlayerUid:uid,endsAt:Date.now()-1}:x)});
+ const auctionAfterSecondBid=(await db.collection('soloAuctions').doc('active').get()).data();
+ await db.collection('soloAuctions').doc('active').update({lots:auctionAfterSecondBid.lots.map(x=>x.id===secondLot.id?{...x,currentBid:secondBid,highestBidder:'npc',highestUid:null,lastPlayerUid:uid,endsAt:Date.now()-1}:x)});
  await invoke('settleSoloAuctionLot',player.idToken,{lotId:secondLot.id});
  assert.equal((await db.collection('players').doc(uid).get()).data().state.cash,cashBeforeSecond);
  assert.equal((await db.collection('soloAuctionBids').doc(uid+'_'+secondLot.id).get()).data().status,'outbid-refunded');
