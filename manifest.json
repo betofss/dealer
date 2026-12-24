@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "STRADALE — Concessionária",
+  "short_name": "STRADALE",
+  "description": "Construa, negocie e evolua sua concessionária.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071b17",
+  "theme_color": "#071b17",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
