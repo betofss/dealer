@@ -98,8 +98,11 @@ function sell(uid, value, risk, special, boosted) {
 
 /* ---------- Componentes ---------- */
 function photo(c) {
-  const f = encodeURIComponent(c.file), root = 'https://en.wikipedia.org/wiki/';
-  return `<div class="photo">🚗<img loading="lazy" draggable="false" src="${root}Special:FilePath/${f}?width=500" alt="${name(c)}" onerror="this.remove()"><a href="${root}File:${f}" target="_blank" rel="noopener">Foto e licença</a></div>`;
+  const raw = c.imageUrl || c.image || c.file || '';
+  const direct = /^https?:\\/\\//i.test(raw);
+  const src = direct ? raw : 'https://en.wikipedia.org/wiki/Special:FilePath/' + encodeURIComponent(raw) + '?width=700';
+  const credit = direct ? raw : 'https://en.wikipedia.org/wiki/File:' + encodeURIComponent(raw);
+  return `<div class="photo">🚗<img loading="lazy" referrerpolicy="no-referrer" draggable="false" src="${esc(src)}" alt="${esc(name(c))}" onerror="this.style.display='none'"><a href="${esc(credit)}" target="_blank" rel="noopener">Foto e licença</a></div>`;
 }
 function trend(c) {
   const d = price(c) - c.price;
