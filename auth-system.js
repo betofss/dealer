@@ -133,7 +133,7 @@
   event.preventDefault();
   const form=event.currentTarget;
   if(!form||form.id!=='playerAuthForm')return;
-  const values=new FormData(form),email=String(values.get('email')||'').trim().toLowerCase(),password=String(values.get('password')||''),playerName=String(values.get('playerName')||'').trim().replace(/\\s+/g,' ').slice(0,24),confirmPassword=String(values.get('confirmPassword')||''),mode=authMode;
+  const values=new FormData(form),email=String(values.get('email')||'').trim().toLowerCase(),password=String(values.get('password')||''),playerName=String(values.get('playerName')||'').trim().replace(/\s+/g,' ').slice(0,24),confirmPassword=String(values.get('confirmPassword')||''),mode=authMode;
   if(!email||!password)return setStatus('Informe seu e-mail e sua senha.');
   if(mode==='signup'&&playerName.length<2)return setStatus('Escolha um nome de jogador com pelo menos 2 caracteres.');
   if(mode==='signup'&&password!==confirmPassword)return setStatus('As senhas não coincidem.');
