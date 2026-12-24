@@ -24,6 +24,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('joinNpcFaction',player.idToken,{factionId:'liga-premium'});
  await invoke('contributeNpcFaction',player.idToken,{factionId:'liga-premium',amount:25000});
  await invoke('researchNpcFaction',player.idToken,{factionId:'liga-premium'});
+ await invoke('recordSeasonActivity',player.idToken,{kind:'luxury',amount:3});
  await invoke('completeNpcFactionMission',player.idToken,{factionId:'liga-premium'});
  assert.equal((await db.collection('npcFactionMembers').doc(uid).get()).data().status,'active');
  assert.equal((await db.collection('npcFactions').doc('liga-premium').get()).data().research,1);
