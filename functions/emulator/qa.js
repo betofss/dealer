@@ -38,7 +38,8 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(profile.showcase[0].id,'apartment-01');
  assert.equal(state.boost,1);
  // NPC purchase and sale: all counterparties are game-controlled dealerships.
- const listing=(await db.collection('npcListings').doc('current').get()).data().offers[0];\n await invoke('buyNpcVehicle',player.idToken,{listingId:listing.id});
+ const listing=(await db.collection('npcListings').doc('current').get()).data().offers[0];
+ await invoke('buyNpcVehicle',player.idToken,{listingId:listing.id});
  state=(await db.collection('players').doc(uid).get()).data().state;
  const purchased=state.stock.find(x=>x.npcPurchase);
  assert.ok(purchased);
@@ -49,7 +50,9 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  // Personal event progress and personal season; no shared player leaderboard.
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
  const game=(await db.collection('public').doc('game').get()).data();
- const salesEvent=game.rotatingEvents.find(e=>e.kind==='sales');\n assert.equal(salesEvent.progressByUid[uid],5);\n assert.ok(salesEvent.completedBy.includes(uid));
+ const salesEvent=game.rotatingEvents.find(e=>e.kind==='sales');
+ assert.equal(salesEvent.progressByUid[uid],5);
+ assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,5);
  assert.equal(season.stats.events,100);
