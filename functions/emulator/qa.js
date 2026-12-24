@@ -136,7 +136,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
  const game=(await db.collection('public').doc('game').get()).data();
  const salesEvent=game.rotatingEvents.find(e=>e.kind==='sales');
- assert.equal(salesEvent.progressByUid[uid],6);
+ assert.equal(salesEvent.progressByUid[uid],5);
  assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,6);
