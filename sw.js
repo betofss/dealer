@@ -1,5 +1,5 @@
 const CACHE = 'stradale-shell-v1';
-const CORE = ['./', './index.html', './style.css', './data.js', './vip-parts.js', './game.js', './cloud-sync.js', './player-auth.js', './firebase-init.js', './manifest.json', './icon.svg'];
+const CORE = ['./', './index.html', './style.css', './data.js', './vip-parts.js', './game.js', './cloud-sync.js', './player-auth.js', './community.js', './firebase-init.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
