@@ -16,9 +16,8 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  const player=await newUser(),uid=player.localId;
  await db.collection('players').doc(uid).set({uid,revision:0,state:{cash:4000000,pist:200,frags:10,stock:[{uid:1,id:'golf',cost:80000,condition:0}],nextId:2,sold:10,soldValue:0,profit:0,best:0,creditScore:600}});
  await db.collection('playerProfiles').doc(uid).set({uid,playerName:'Solo QA',dealerName:'Minha Garagem'});
- await db.collection('npcDealers').doc('npc-0').set({id:'npc-0',name:'Nina Motors',netWorth:500000,trades:0});
- await db.collection('npcListings').doc('current').set({offers:[{id:'qa-lot',vehicleId:'golf',vehicleName:'Volkswagen Golf',price:80000,dealerId:'npc-0',endsAt:Date.now()+60000}]});
- await db.collection('public').doc('game').set({rotatingEvents:[{id:'sales-rush-qa',kind:'sales',goal:5,points:100,progressByUid:{},completedBy:[]}],vehicles:[]},{merge:true});
+ await invoke('refreshNpcMarket',player.idToken,{});
+ await invoke('refreshSoloEvents',player.idToken,{});
  // Single-player bank, loan and investment.
  await invoke('requestBankLoan',player.idToken,{amount:50000});
  const loan=(await db.collection('bankLoans').doc(uid).get()).data();
@@ -39,7 +38,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(profile.showcase[0].id,'apartment-01');
  assert.equal(state.boost,1);
  // NPC purchase and sale: all counterparties are game-controlled dealerships.
- await invoke('buyNpcVehicle',player.idToken,{listingId:'qa-lot'});
+ const listing=(await db.collection('npcListings').doc('current').get()).data().offers[0];\n await invoke('buyNpcVehicle',player.idToken,{listingId:listing.id});
  state=(await db.collection('players').doc(uid).get()).data().state;
  const purchased=state.stock.find(x=>x.npcPurchase);
  assert.ok(purchased);
@@ -50,8 +49,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  // Personal event progress and personal season; no shared player leaderboard.
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
  const game=(await db.collection('public').doc('game').get()).data();
- assert.equal(game.rotatingEvents[0].progressByUid[uid],5);
- assert.ok(game.rotatingEvents[0].completedBy.includes(uid));
+ const salesEvent=game.rotatingEvents.find(e=>e.kind==='sales');\n assert.equal(salesEvent.progressByUid[uid],5);\n assert.ok(salesEvent.completedBy.includes(uid));
  const season=(await db.collection('seasons').doc(uid).get()).data();
  assert.equal(season.stats.sales,5);
  assert.equal(season.stats.events,100);
