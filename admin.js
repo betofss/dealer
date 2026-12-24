@@ -6,7 +6,10 @@
   const status=m=>$("#status").textContent=m;
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function render(){
-    $("#vehicleRows").innerHTML=state.vehicles.map(v=>"<tr><td><b>"+esc(v.brand)+" "+esc(v.model)+"</b><br><small>"+esc(v.id)+"</small></td><td>"+esc(v.category||v.body)+"</td><td>R$ "+Number(v.price||0).toLocaleString("pt-BR")+"</td><td><button data-edit='"+esc(v.id)+"'>Editar</button><button class='ghost' data-delete='"+esc(v.id)+"'>Excluir</button></td></tr>").join("");
+    const term=($("#catalogSearch")?.value||"").trim().toLowerCase();
+    const visible=state.vehicles.filter(v=>[v.id,v.brand,v.model,v.category,v.body].some(x=>String(x||"").toLowerCase().includes(term)));
+    $("#catalogSummary").textContent=state.vehicles.length+" veículos publicados · "+state.vehicles.filter(v=>v.tag==="pass"||v.tag==="frag").length+" exclusivos · "+visible.length+" exibidos";
+    $("#vehicleRows").innerHTML=visible.map(v=>"<tr><td><b>"+esc(v.brand)+" "+esc(v.model)+"</b><br><small>"+esc(v.id)+"</small></td><td>"+esc(v.category||v.body)+"</td><td>R$ "+Number(v.price||0).toLocaleString("pt-BR")+"</td><td><button data-edit='"+esc(v.id)+"'>Editar</button><button class='ghost' data-delete='"+esc(v.id)+"'>Excluir</button></td></tr>").join("");
     $("#marketRows").innerHTML=Object.entries(state.market?.trends||{}).map(([id,n])=>"<p><b>"+esc(id)+"</b>: "+(Number(n)*100).toFixed(1)+"%</p>").join("")||"<p>Nenhuma tendência personalizada.</p>";
     $("#settingsForm").elements.dailySalesLimit.value=state.settings?.dailySalesLimit??50;
   }
@@ -21,9 +24,13 @@
   $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);$("#loginMsg").textContent="Autenticando…";try{await cloud.auth.signInWithEmailAndPassword(f.get("email"),f.get("password"));}catch(err){$("#loginMsg").textContent="Falha no login: "+err.message;}});
   $("#logout").onclick=()=>cloud.auth.signOut();
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["vehicles","market","settings"].forEach(id=>$("#"+id).hidden=id!==b.dataset.tab);});
-  $("#vehicleForm").addEventListener("submit",async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());if(!v.file&&!v.imageUrl)return status("Informe um arquivo Wikimedia ou uma URL direta de imagem.");["year","cv","price"].forEach(k=>v[k]=Number(v[k]));state.vehicles=state.vehicles.filter(x=>x.id!==v.id).concat(v);await publish({vehicles:state.vehicles});e.currentTarget.reset();render();});
+  const imageInput=$("#imageUrl"), imagePreview=$("#imagePreview"), imageHint=$("#imagePreviewHint");
+  function previewImage(){const url=imageInput.value.trim();imagePreview.hidden=!url;imageHint.textContent=url?"Carregando prévia…":"Cole uma URL para visualizar a foto.";if(url){imagePreview.src=url;imagePreview.onload=()=>imageHint.textContent="Imagem carregada.";imagePreview.onerror=()=>imageHint.textContent="Não foi possível carregar esta imagem. Confira a URL ou use outra hospedagem.";}}
+  imageInput.addEventListener("input",previewImage);
+  $("#catalogSearch").addEventListener("input",render);
+  $("#vehicleForm").addEventListener("submit",async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries());if(!v.file&&!v.imageUrl)return status("Informe um arquivo Wikimedia ou uma URL direta de imagem.");["year","cv","price"].forEach(k=>v[k]=Number(v[k]));state.vehicles=state.vehicles.filter(x=>x.id!==v.id).concat(v);await publish({vehicles:state.vehicles});e.currentTarget.reset();previewImage();render();});
   $("#vehicleRows").addEventListener("click",async e=>{const id=e.target.dataset.edit||e.target.dataset.delete;if(!id)return;const v=state.vehicles.find(x=>x.id===id);if(!v)return;
-    if(e.target.dataset.edit!==undefined){Object.entries(v).forEach(([k,val])=>{if($("#vehicleForm").elements[k])$("#vehicleForm").elements[k].value=val;});$("#vehicleForm").scrollIntoView({behavior:"smooth"});return;}
+    if(e.target.dataset.edit!==undefined){Object.entries(v).forEach(([k,val])=>{if($("#vehicleForm").elements[k])$("#vehicleForm").elements[k].value=val;});previewImage();$("#vehicleForm").scrollIntoView({behavior:"smooth"});return;}
     if(confirm("Excluir "+v.brand+" "+v.model+" do catálogo global?")){state.vehicles=state.vehicles.filter(x=>x.id!==id);await publish({vehicles:state.vehicles});render();}
   });
   $("#seed").onclick=async()=>{if(!Array.isArray(window.CARS)||!confirm("Publicar catálogo local como catálogo global?"))return;state.vehicles=window.CARS.map(c=>({...c,category:c.category||(c.tag==="pass"?"Exclusivos":c.body==="SUV"?"SUVs":c.body==="Cupê"||c.body==="Conversível"?"Esportivos":"Populares")}));await publish({vehicles:state.vehicles});render();};
