@@ -56,7 +56,7 @@ const VIP_PARTS=window.STRADALE_VIP_PARTS||[];
 const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).length));
 const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
 const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
-const isUnlocked=c=>(!c.unlockAt||worth()>=c.unlockAt)&&(!c.requiredLevel||playerLevel()>=c.requiredLevel);
+const isUnlocked=c=>(!c.unlockAt||worth()>=c.unlockAt)&&playerLevel()>=Math.max(Number(c.requiredLevel)||1,Math.min(30,Math.max(1,Math.ceil(Math.log10(Math.max(1,c.price/45000))*4))));
 const VIP_LEVEL_REWARDS=[null,{cash:25000,pist:50,parts:1},{cash:50000,pist:100,frags:1,parts:1},{cash:100000,pist:150,parts:2},{cash:250000,pist:250,parts:2},{cash:500000,pist:500,frags:2,parts:3},{cash:1000000,pist:750,parts:3},{cash:2000000,pist:1000,frags:3,parts:4},{cash:5000000,pist:1500,parts:4},{cash:10000000,pist:2500,frags:5,parts:5},{cash:25000000,pist:5000,frags:10,parts:8}];
 function grantVipLevelRewards(){
  if(!S.vipActive)return false;
@@ -146,7 +146,7 @@ function shell() {
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}${btn('account','🔐 Entrar / Conta')}<a class="nav" href="./admin.html">🛠️ Painel ADM / GM</a>`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
-  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) + stat('NÍVEL',playerLevel()) +
+  $('#top').innerHTML = stat('CAIXA',money(S.cash)) + stat('PATRIMÔNIO',money(worth())) + stat('PISTÕES',S.pist) + stat('FRAGMENTOS',S.frags) + stat('NÍVEL',playerLevel()+' · '+levelName(playerLevel())) + stat('NÍVEL',playerLevel()) +
     btn('track','🏆 Prêmios') + btn('account',window.PLAYER_USER?'👤 '+(window.PLAYER_USER.email||'Conta'):'🔐 Entrar','','') + btn('pass',S.pass ? '✓ CarPass ativo' : '✨ CarPass','','dark',S.pass);
 }
 
