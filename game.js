@@ -79,7 +79,7 @@ function makeClient() {
   const pool=eligible.length?eligible:fallback;let target;
   if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&!isCarPass(c)&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
   if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
-  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
+  const p=price(target),risk=pick([0,0,0,0,3,5,8]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+((S.business?.employees||[]).length*.02)+tier*.025);
   const mood=pick([[1.03,'Justo'],[1.08,'Na média'],[1.13,'Acima do mercado'],[1.19,'Colecionador'],[1.24,'Investidor']]);
   return {name:pick(NAMES),special,risk,target:target.id,tier,mood:mood[0]+(special?0.04:0),label:mood[1],cv:Math.floor(target.cv*.78/10)*10,year:target.year-int(0,3),min:Math.floor(p*.62/5000)*5000,max:Math.ceil(p*1.42/5000)*5000,body:Math.random()<.22?target.body:'',bonus:int(6,14),patience:int(3,4)};
 }
@@ -105,7 +105,8 @@ function sell(uid, value, risk, special, boosted) {
   const defaulted = Math.random() * 100 < risk;
   const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));
   const marketingBonus=Math.max(0,Math.min(5,((Number(S.business?.marketing)||1)-1)*0.5));
-  let received = defaulted ? round(value * .5) : round(value * (1 + (allianceBonus+marketingBonus) / 100));
+  const specializationBonus=Math.max(0,Math.min(3,(S.business?.specializations||[]).length*0.5));
+  let received = defaulted ? round(value * .5) : round(value * (1 + (allianceBonus+marketingBonus+specializationBonus) / 100));
   if (boosted && S.boost > 0) {
     S.boost--;
     if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
