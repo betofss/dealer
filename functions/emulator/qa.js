@@ -8,12 +8,25 @@ const db=admin.firestore();
 const fnBase='http://127.0.0.1:5001/'+PROJECT+'/'+REGION;
 const authBase='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
 async function authRequest(path,body){const r=await fetch(authBase+path+'?key=fake-api-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(JSON.stringify(d));return d;}
-async function newUser(){return authRequest('/accounts:signUp',{email:'solo@stradale.test',password:'TestPassword123!',returnSecureToken:true});}
+async function newUser(email='solo@stradale.test'){return authRequest('/accounts:signUp',{email,password:'TestPassword123!',returnSecureToken:true});}
+const firestoreRest='http://127.0.0.1:8080/v1/projects/'+PROJECT+'/databases/(default)/documents';
+async function firestoreRequest(path,token,method='GET',body){const r=await fetch(firestoreRest+'/'+path,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return r;}
 async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({data})});const d=await r.json();if(!r.ok||d.error)throw new Error(name+': '+(d.error?.message||JSON.stringify(d)));return d.result;}
 (async()=>{
  assert.equal(D.eventPool().length,10);
  assert.ok(D.eventPool().every(e=>!['alliance','auction'].includes(e.kind)));
  const player=await newUser(),uid=player.localId;
+ // Firestore Security Rules must allow a player to access only their own profile/progress.
+ const ruleOwner=await newUser('rules-owner@stradale.test'),ruleOther=await newUser('rules-other@stradale.test');
+ await db.collection('players').doc(ruleOther.localId).set({uid:ruleOther.localId,state:{cash:1}});
+ const ownProfile=await firestoreRequest('playerProfiles/'+ruleOwner.localId,ruleOwner.idToken,'PATCH',{fields:{uid:{stringValue:ruleOwner.localId},playerName:{stringValue:'Rules Owner'}}});
+ assert.equal(ownProfile.status,200,'owner must be able to create their own player profile');
+ const ownPlayer=await firestoreRequest('players/'+ruleOwner.localId,ruleOwner.idToken,'PATCH',{fields:{uid:{stringValue:ruleOwner.localId}}});
+ assert.equal(ownPlayer.status,200,'owner must be able to create their own player progress');
+ assert.equal((await firestoreRequest('players/'+ruleOwner.localId,ruleOwner.idToken)).status,200,'owner must be able to read their own progress');
+ assert.equal((await firestoreRequest('players/'+ruleOther.localId,ruleOwner.idToken)).status,403,'player must not read another UID progress');
+ assert.equal((await firestoreRequest('players/'+ruleOther.localId,ruleOwner.idToken,'PATCH',{fields:{uid:{stringValue:ruleOther.localId}}})).status,403,'player must not write another UID progress');
+ assert.equal((await firestoreRequest('leaderboard',ruleOwner.idToken)).status,200,'authenticated player must be able to query leaderboard');
  await db.collection('players').doc(uid).set({uid,revision:0,state:{cash:20000000,pist:200,frags:10,stock:[{uid:1,id:'golf',cost:80000,condition:0}],nextId:2,sold:10,soldValue:0,profit:0,best:0,creditScore:600}});
  await db.collection('playerProfiles').doc(uid).set({uid,playerName:'Solo QA',dealerName:'Minha Garagem'});
  await invoke('refreshNpcMarket',player.idToken,{});
