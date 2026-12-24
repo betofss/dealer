@@ -104,7 +104,8 @@ function sell(uid, value, risk, special, boosted) {
   S.stock.splice(i,1);
   const defaulted = Math.random() * 100 < risk;
   const allianceBonus = Math.max(0,Math.min(20,Number(window.STRADALE_ALLIANCE_SALES_BONUS)||0));
-  let received = defaulted ? round(value * .5) : round(value * (1 + allianceBonus / 100));
+  const marketingBonus=Math.max(0,Math.min(5,((Number(S.business?.marketing)||1)-1)*0.5));
+  let received = defaulted ? round(value * .5) : round(value * (1 + (allianceBonus+marketingBonus) / 100));
   if (boosted && S.boost > 0) {
     S.boost--;
     if (!defaulted && value > item.cost) received += Math.round((value - item.cost) * (S.club ? 1 : .5));
