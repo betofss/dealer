@@ -32,10 +32,13 @@
  document.getElementById('authBackToIntro')?.addEventListener('click',()=>{introIndex=0;showIntro();});
  document.querySelectorAll('[data-auth-mode]').forEach(b=>b.addEventListener('click',()=>setAuthMode(b.dataset.authMode)));
  async function ensurePlayerProfile(user,requestedName){
-  const ref=cloud.db.collection('playerProfiles').doc(user.uid),snap=await ref.get();
+  const ref=cloud.db.collection('playerProfiles').doc(user.uid);
   const fallback=(user.displayName||(user.email||'').split('@')[0]||'Jogador').trim().slice(0,24);
-  if(!snap.exists)await ref.set({uid:user.uid,playerName:requestedName||fallback,dealerName:(requestedName||fallback)+' Motors',logoUrl:'',createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-  else if(requestedName)await ref.set({playerName:requestedName,dealerName:requestedName+' Motors',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  await cloud.db.runTransaction(async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists){const name=requestedName||fallback;tx.set(ref,{uid:user.uid,playerName:name,dealerName:name+' Motors',logoUrl:'',createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});}
+   else if(requestedName)tx.set(ref,{playerName:requestedName,dealerName:requestedName+' Motors',updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+  });
  }
  async function writeProgress(uid,state){
   const snapshot=cloneState(state),playerRef=cloud.db.collection('players').doc(uid);let nextRevision=cloudRevision;
