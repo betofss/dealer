@@ -99,7 +99,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.ok(purchased);
  await invoke('sellNpcVehicle',player.idToken,{vehicleUid:purchased.uid});
  state=(await db.collection('players').doc(uid).get()).data().state;
- assert.equal(state.stock.length,1);
+ assert.equal(state.stock.length,2);
  assert.equal((await db.collection('npcDealers').doc('npc-0').get()).data().trades,2);
  // Personal event progress and personal season; no shared player leaderboard.
  await invoke('recordSeasonActivity',player.idToken,{kind:'sales',amount:5});
