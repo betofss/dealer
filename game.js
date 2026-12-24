@@ -40,6 +40,7 @@ Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { 
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
 S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
 let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
+const order={price:(a,b)=>price(a)-price(b),deal:(a,b)=>(price(b)-b.price)-(price(a)-a.price),cv:(a,b)=>(b.cv||0)-(a.cv||0),fav:(a,b)=>Number(S.fav.includes(b.id))-Number(S.fav.includes(a.id))};
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } if(window.playerCloudSave)window.playerCloudSave(S); };
 
 /* ---------- Economia ---------- */
@@ -105,12 +106,10 @@ function sell(uid, value, risk, special, boosted) {
 }
 
 /* ---------- Componentes ---------- */
+window.stradaleResolveImage=window.stradaleResolveImage||async function(img,query){if(!img||img.dataset.fallbackTried)return;img.dataset.fallbackTried='1';try{const endpoint='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(query+' filetype:bitmap')+'&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=900&format=json&origin=*';const response=await fetch(endpoint);if(!response.ok)throw new Error('Commons indisponível');const data=await response.json(),pages=Object.values(data.query?.pages||{}),match=pages.find(p=>p.imageinfo&&p.imageinfo[0]&&(p.imageinfo[0].thumburl||p.imageinfo[0].url));if(!match)throw new Error('Imagem não encontrada');img.onerror=()=>{img.style.display='none';img.parentElement.classList.add('photo-missing');};img.src=match.imageinfo[0].thumburl||match.imageinfo[0].url;}catch(e){img.style.display='none';img.parentElement.classList.add('photo-missing');}};
 function photo(c) {
-  const raw = c.imageUrl || c.image || c.file || '';
-  const direct = /^https?:\/\//i.test(raw);
-  const src = direct ? raw : 'https://en.wikipedia.org/wiki/Special:FilePath/' + encodeURIComponent(raw) + '?width=700';
-  const credit = direct ? raw : 'https://en.wikipedia.org/wiki/File:' + encodeURIComponent(raw);
-  return `<div class="photo">🚗<img loading="lazy" referrerpolicy="no-referrer" draggable="false" src="${esc(src)}" alt="${esc(name(c))}" onerror="this.style.display='none'"><a href="${esc(credit)}" target="_blank" rel="noopener">Foto e licença</a></div>`;
+  const raw=c.imageUrl||c.image||c.file||'';const direct=/^https?:\/\//i.test(raw);const src=direct?raw:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(raw)+'?width=900';const credit=direct?raw:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(raw);const query=esc(name(c)+' car');
+  return `<div class="photo">🚗<img loading="lazy" referrerpolicy="no-referrer" draggable="false" src="${esc(src)}" alt="${esc(name(c))}" onerror="window.stradaleResolveImage(this,'${query}')"><a href="${esc(credit)}" target="_blank" rel="noopener">Foto e licença</a></div>`;
 }
 function trend(c) {
   const d = price(c) - c.price;
@@ -229,7 +228,7 @@ function detailingModal(uid){
 }
 function marketCards() {
   const list = CARS.filter(c => !isCarPass(c)&&c.tag!=='auction'&&isUnlocked(c)&&name(c).toLowerCase().includes(filter.q.toLowerCase()) && (!filter.body || c.body === filter.body) && (!filter.category || (c.category || (c.body === 'SUV' ? 'SUVs' : c.body === 'Cupê' || c.body === 'Conversível' ? 'Esportivos' : c.price >= 500000 ? 'Luxo' : c.year < 1990 ? 'Clássicos' : 'Populares')) === filter.category));
-  return list.sort(order[filter.sort]).map(c => {
+  return list.sort(order[filter.sort]||order.price).map(c => {
     let label = '🛒 Comprar', off = S.cash < price(c), a = 'buy';
     if (c.tag === 'pass' && !S.pass) { label = '🔒 Liberar com CarPass'; a = 'pass'; off = false; }
     if (c.tag === 'frag') { label = `💜 Trocar 6 fragmentos (${S.frags}/6)`; off = S.frags < 6; }
