@@ -15,6 +15,7 @@
   let lastSavedAt = 0;
   let cloudRevision = 0;
   let cloudConflict = false;
+  let unsubscribePlayer = null;
 
   window.PLAYER_USER = null;
   window.HAS_GUEST_BACKUP = false;
@@ -154,6 +155,7 @@
 
   cloud.auth.onAuthStateChanged(async user => {
     clearTimeout(saveTimer);
+    if (unsubscribePlayer) { unsubscribePlayer(); unsubscribePlayer = null; }
     activeUid = user ? user.uid : null;
     window.PLAYER_USER = user || null;
     pendingState = null;
@@ -197,6 +199,21 @@
     } finally {
       loading = false;
     }
+
+    unsubscribePlayer = cloud.db.collection('players').doc(user.uid).onSnapshot(remote => {
+      if (!remote.exists || activeUid !== user.uid) return;
+      const data = remote.data() || {}, revision = Number(data.revision || 0);
+      if (pendingState && revision !== cloudRevision) {
+        cloudConflict = true;
+        setStatus('⚠️ O servidor atualizou seu progresso em outra operação. Recarregue para sincronizar antes de continuar.');
+        return;
+      }
+      cloudRevision = revision;
+      if (data.state && !pendingState) {
+        window.S = { ...window.S, ...data.state };
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(window.S)); } catch (e) {}
+      }
+    }, error => console.warn('Sincronização em tempo real indisponível.', error));
 
     try {
       const lb = await cloud.db.collection('leaderboard').orderBy('elo', 'desc').limit(50).get();
