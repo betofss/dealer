@@ -32,7 +32,8 @@ const fresh = () => ({
   cash:120000, pist:200, stock:[], fav:[], trophies:0, claimed:[], club:false, pass:false,
   ipva:3, boost:3, undo:5, frags:0, seller:false, sold:0, profit:0, defaults:0, best:0, brands:{},
   trends:{}, visits:0, client:null, last:null, chats:[], theme:'estudio', season:Date.now(), nextId:1,
-  comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} }
+  comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} },
+  staff:[], lastBillDay:dateKey(), billHistory:[]
 });
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
@@ -120,7 +121,7 @@ function closeModal() { $('#modal').innerHTML = ''; N = null; crate = null; }
 function shell() {
   const link = (id, text, n = '') => `<button class="nav ${page === id ? 'on' : ''}" data-a="go" data-v="${id}">${text}${n ? `<i>${n}</i>` : ''}</button>`;
   $('#nav').innerHTML = `<div class="logo"><span>G</span>GARAGEM 44</div>
-    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Garagem',S.stock.length)}${link('loja','🛍️ Loja')}
+    <div class="group">JOGAR</div>${link('vendas','💵 Vendas')}${link('chat','💬 Chat',S.chats.length)}${link('mercado','🚗 Mercado')}${link('carpass','✨ CarPass')}${link('garagem','🏠 Garagem',S.stock.length)}${link('funcionarios','👥 Funcionários',S.staff.length)}${link('contas','🧾 Contas')}${link('loja','🛍️ Loja')}
     <div class="group">COMUNIDADE</div>${link('ranking','🏆 Ranking')}${link('eventos','📅 Eventos')}${link('club','👑 Club')}
     <div class="group">MAIS</div>${link('wrapped','✨ Wrapped')}${link('config','⚙️ Configurações')}`;
   const stat = (a, b) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`;
@@ -142,7 +143,7 @@ const views = {
       <div class="row between" style="margin-top:18px">${btn('dismiss','← Dispensar')}<small>Arraste ou use as setas</small>${btn('accept','Aceitar →','','primary')}</div></div>`;
   },
   mercado() {
-    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = ['Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos'];
+    const bodies = [...new Set(CARS.map(c => c.body))]; const categories = [...new Set(['Populares','Esportivos','Luxo','Superesportivos','Clássicos','SUVs','Exclusivos',...CARS.map(c=>c.category).filter(Boolean)])];
     return `<h1>Mercado</h1><div class="category-strip">${['Todas',...categories].map(c => `<button data-a="category" data-v="${c === 'Todas' ? '' : c}" class="category-chip ${filter.category === (c === 'Todas' ? '' : c) ? 'selected' : ''}">${c}</button>`).join('')}</div><div class="row" style="margin-bottom:22px"><input id="search" placeholder="Buscar carros" value="${esc(filter.q)}">
       <select id="body"><option value="">Todas as carrocerias</option>${bodies.map(b => `<option ${filter.body === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
       <select id="sort">${[['price','Menor preço'],['deal','Maior desconto'],['cv','Mais potência'],['fav','Favoritos primeiro']].map(([v,t]) => `<option value="${v}" ${filter.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="grid" id="cars">${marketCards()}</div>`;
@@ -157,6 +158,15 @@ const views = {
         const disabled = c.tag === 'frag' && S.frags < 6;
         return '<article class="pass-card">' + photo(c) + '<div class="pass-card-body"><div class="pass-kicker">' + esc(c.brand) + ' · ' + c.year + '</div><h2>' + esc(c.model) + '</h2><div class="pass-specs"><span><b>' + number(c.cv,0) + ' cv</b><small>POTÊNCIA</small></span><span><b>' + esc(c.body) + '</b><small>CARROCERIA</small></span><span><b>' + money(price(c)) + '</b><small>VALOR NO JOGO</small></span></div><div class="pass-price">' + money(price(c)) + '</div>' + btn(action,label,c.id,'pass-buy',disabled) + '</div><span class="pass-rarity">' + (c.tag === 'frag' ? 'EDIÇÃO MÍTICA' : 'CARPASS EXCLUSIVE') + '</span></article>';
       }).join('') + '</div>';
+  },
+  funcionarios() {
+    const roles = [{id:'seller',name:'Vendedor',wage:220,desc:'Melhora a geração de oportunidades e o atendimento.'},{id:'detailer',name:'Especialista em estética',wage:160,desc:'Valoriza a apresentação dos veículos do estoque.'},{id:'manager',name:'Gerente',wage:300,desc:'Reduz custos operacionais da concessionária.'}];
+    return '<div class="row between"><div><h1>Funcionários</h1><p>Monte sua equipe. Salários são debitados a cada ciclo de 24 horas.</p></div><span class="badge ok">'+S.staff.length+'/4 contratados</span></div><div class="staff-grid">'+roles.map(r=>'<article class="card staff-card"><div class="staff-icon">'+(r.id==='seller'?'🤝':r.id==='detailer'?'✨':'📋')+'</div><h2>'+r.name+'</h2><p>'+r.desc+'</p><div class="staff-wage">'+money(r.wage)+' <small>/ ciclo</small></div>'+btn('hire','Contratar · '+money(2500),r.id,'primary wide',S.staff.length>=4||S.cash<2500)+'</article>').join('')+'</div><h2 style="margin-top:28px">Sua equipe</h2><div class="staff-list">'+(S.staff.map((x,i)=>'<div class="item"><span><b>'+esc(x.name)+'</b><br><small>'+esc(x.role)+' · salário '+money(x.wage)+'/ciclo</small></span>'+btn('fire','Demitir',i,'','')+'</div>').join('')||'<p class="muted">Você ainda não contratou ninguém.</p>')+'</div>';
+  },
+  contas() {
+    const bills=[['Água','Consumo e esgoto',160,'💧'],['Luz','Iluminação e climatização',305,'⚡'],['Limpeza','Salão e áreas comuns',348,'🧹'],['Impostos','Tributos da operação',450,'▤'],['Manutenção do prédio','Reparos e conservação',261,'🏢'],['Estética automotiva','Lavagem e polimento do estoque',0,'✨']];
+    const total=bills.reduce((n,x)=>n+x[2],0), payroll=S.staff.reduce((n,x)=>n+x.wage,0);
+    return '<section class="accounts-hero"><small>OPERAÇÃO / CICLO DE 24 HORAS</small><h1>'+money(total+payroll)+'</h1><p>Total previsto por ciclo, incluindo '+money(payroll)+' de folha salarial.</p><div class="accounts-progress"><span>Próximo fechamento</span><b>Na virada do dia</b></div></section><div class="accounts-grid">'+bills.map(x=>'<article class="account-card"><span class="account-icon">'+x[3]+'</span><h3>'+x[0]+'</h3><small>'+x[1]+'</small><b>'+money(x[2])+'</b></article>').join('')+'</div><section class="panel-lite"><h2>Último fechamento</h2><p>'+(S.billHistory[0]?'Data: '+esc(S.billHistory[0].day)+' · Despesas: '+money(S.billHistory[0].bills)+' · Folha: '+money(S.billHistory[0].payroll):'Nenhum fechamento registrado ainda.')+'</p><small>As contas são lançadas automaticamente a cada novo dia do jogo. Valores são simulados e não envolvem pagamentos reais.</small></section>';
   },
   garagem() {
     return `<div class="row between"><h1>Garagem</h1><div class="row">${Object.entries(THEMES).map(([id,t]) => btn('theme',`${t[2] && !S.club ? '🔒 ' : ''}${t[0]}`,id,S.theme === id ? 'primary' : '')).join('')}</div></div>
@@ -307,6 +317,12 @@ function standings(id, final = false) {
 }
 function rollover() {
   let changed = false;
+  const today=dateKey();
+  if(S.lastBillDay!==today){
+    const bills=1524, payroll=(S.staff||[]).reduce((n,x)=>n+(Number(x.wage)||0),0), total=bills+payroll;
+    S.cash-=total; S.lastBillDay=today; S.billHistory=[{day:today,bills,payroll,total},...(S.billHistory||[])].slice(0,14);
+    toast('🧾 Contas do ciclo pagas: '+money(total)); changed=true;
+  }
   for (const id of Object.keys(COMPS)) {
     const key = id === 'day' ? dateKey() : weekKey();
     if (S.comp[id].k === key) continue;
@@ -387,6 +403,12 @@ const act = {
   tap() { if (!crate || crate.taps >= 3) return; crate.taps++; if (crate.level < 3 && Math.random() < .38) crate.level++; drawCrate(); },
   collect() { if (!crate || crate.taps < 3) return; const r = RARITIES[crate.level]; S.cash += r[1]; S.pist += r[2]; closeModal(); render(); },
   seller() { S.seller = !S.seller; render(); },
+  hire(role) {
+    const specs={seller:['Vendedor',220],detailer:['Especialista em estética',160],manager:['Gerente',300]};
+    const spec=specs[role]; if(!spec||S.staff.length>=4||S.cash<2500)return;
+    S.cash-=2500; S.staff.push({id:S.nextId++,name:pick(NAMES),role:spec[0],wage:spec[1]}); toast(spec[0]+' contratado por '+money(2500)+'.'); render();
+  },
+  fire(index) { const x=S.staff.splice(Number(index),1)[0]; if(x)toast(x.name+' saiu da equipe.'); render(); },
   reset() { if (confirm('Apagar todo o progresso?')) { S = fresh(); newTrends(); S.client = makeClient(); chatId = null; page = 'vendas'; closeModal(); render(); } }
 };
 
