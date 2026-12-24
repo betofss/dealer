@@ -42,7 +42,7 @@ async function seed(uid,cash,stock=[]){await db.collection('players').doc(uid).s
  await invoke('requestBankLoan',a.idToken,{amount:50000});
  const loan=(await db.collection('bankLoans').doc(a.localId).get()).data();
  await invoke('repayBankLoan',a.idToken,{amount:loan.balance});
- await invoke('investBank',a.idToken,{amount:10000});
+ await invoke('investBank',a.idToken,{amount:10000,risk:'aggressive'});const investment=(await db.collection('bankInvestments').where('uid','==',a.localId).get()).docs[0].data();assert.equal(investment.risk,'aggressive');
  await invoke('upgradeDealership',a.idToken,{kind:'branch',cost:1});
  await invoke('buyCollectible',a.idToken,{kind:'property',itemId:'apartment-01',price:1,currency:'cash'});
  await invoke('buyShopItem',a.idToken,{item:'boost',currency:'pist',price:20,quantity:1});
