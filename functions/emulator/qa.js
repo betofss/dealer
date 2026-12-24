@@ -46,6 +46,7 @@ async function invoke(name,token,data={}){const r=await fetch(fnBase+'/'+name,{m
  assert.equal(factionState.factionTokens,1);
  await invoke('refreshNpcAuctions',player.idToken,{});
  let auction=(await db.collection('soloAuctions').doc(uid).get()).data();
+ assert.equal(auction.uid,uid);
  assert.ok(auction.lots.length>0);
  const lot=auction.lots[0],bid=Math.ceil(lot.currentBid*1.05);
  await invoke('placeSoloAuctionBid',player.idToken,{lotId:lot.id,amount:bid});
