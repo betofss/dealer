@@ -33,43 +33,46 @@ const fresh = () => ({
   ipva:3, boost:3, undo:5, frags:0, seller:false, sold:0, profit:0, defaults:0, best:0, brands:{},
   trends:{}, visits:0, client:null, last:null, chats:[], theme:'estudio', season:Date.now(), nextId:1,
   comp:{ day:{k:dateKey(),n:0}, week:{k:weekKey(),n:0}, pop:{k:weekKey(),n:0} },
-  staff:[], lastBillDay:dateKey(), billHistory:[]
+  staff:[], lastBillDay:dateKey(), billHistory:[], vipLastClaim:Date.now(), vipPartCursor:0, parts:{}, collection:[], ferrariEvent:null, nextEventAt:Date.now()+8*60000, auctionHistory:[]
 });
 let S = fresh();
 Object.defineProperty(window, 'S', { configurable:true, get:() => S, set:v => { S = v; } });
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || '{}') }; } catch { /* save inválido */ }
-S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey();
-let page = 'vendas', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
+S.staff = Array.isArray(S.staff) ? S.staff : []; S.billHistory = Array.isArray(S.billHistory) ? S.billHistory : []; S.lastBillDay = S.lastBillDay || dateKey(); S.parts=S.parts||{}; S.collection=Array.isArray(S.collection)?S.collection:[]; S.auctionHistory=Array.isArray(S.auctionHistory)?S.auctionHistory:[]; S.vipLastClaim=S.vipLastClaim||Date.now(); S.vipPartCursor=Number(S.vipPartCursor)||0; S.nextEventAt=S.nextEventAt||Date.now()+8*60000;
+let page = 'vendas', marketTab='mercado', filter = { q:'', body:'', category:'', sort:'price' }, N = null, chatId = null, crate = null;
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* sem armazenamento */ } };
 
 /* ---------- Economia ---------- */
 const price = c => round(c.price * (1 + (S.trends[c.id] || 0)));
-function newTrends() { CARS.forEach(c => S.trends[c.id] = Math.random() < .3 ? 0 : rand(-.12, .12)); }
-function addCar(id, cost) { const item = { uid:S.nextId++, id, cost }; S.stock.push(item); return item; }
-const worth = () => S.cash + S.stock.reduce((t, x) => t + price(byId(x.id)), 0);
-const available = c => !c.tag || c.tag === 'pop' || (c.tag === 'pass' && S.pass);
+const VIP_THRESHOLDS=[0,100000,500000,2000000,8000000,20000000,50000000,100000000,200000000,400000000];
+const VIP_PARTS=[["Ferrari","V12 Colombo","Motor"],["Ferrari","Câmbio F1","Transmissão"],["Ferrari","Discos carbono-cerâmica","Freios"],["Ferrari","Coletor de admissão","Motor"],["Ferrari","Volante de competição","Interior"],["Porsche","Flat-six Mezger","Motor"],["Porsche","PDK de dupla embreagem","Transmissão"],["Porsche","PCCB cerâmico","Freios"],["Porsche","Aerokit GT3","Aerodinâmica"],["Porsche","Módulo PASM","Suspensão"],["McLaren","V8 M838T","Motor"],["McLaren","Monocage de carbono","Chassi"],["McLaren","Brake-steer","Freios"],["McLaren","Escape Inconel","Escape"],["McLaren","Suspensão ProActive","Suspensão"],["Bugatti","W16 quad-turbo","Motor"],["Bugatti","Turbo de alta pressão","Admissão"],["Bugatti","Discos carbono-titânio","Freios"],["Bugatti","Asa hidráulica","Aerodinâmica"],["Bugatti","Rodas forged magnesium","Rodas"],["Lamborghini","V12 aspirado","Motor"],["Lamborghini","E-gear","Transmissão"],["Lamborghini","Carbon tub","Chassi"],["Lamborghini","ALA 2.0","Aerodinâmica"],["Lamborghini","Amortecedores magneto-reológicos","Suspensão"],["Koenigsegg","Freevalve camless","Motor"],["Koenigsegg","Light Speed Transmission","Transmissão"],["Koenigsegg","Rodas de fibra de carbono","Rodas"],["Koenigsegg","Triplex suspension","Suspensão"],["Koenigsegg","Ghost lighting","Elétrica"],["Pagani","AMG M158 V12","Motor"],["Pagani","Carbo-Titanium chassis","Chassi"],["Pagani","Aerodinâmica ativa","Aerodinâmica"],["Pagani","Escape Inconel","Escape"],["Pagani","Huayra gearbox","Transmissão"],["Mercedes-AMG","M178 V8 biturbo","Motor"],["Mercedes-AMG","AMG Speedshift","Transmissão"],["Mercedes-AMG","Freios carbono-cerâmica","Freios"],["Aston Martin","Cosworth V12","Motor"],["Aston Martin","Monocoque de carbono","Chassi"],["Rimac","Hyper-dense battery pack","Elétrica"],["Rimac","Four-motor torque vectoring","Transmissão"],["Lotus","Carbon tub","Chassi"],["Lotus","Active aero package","Aerodinâmica"],["Maserati","Nettuno pre-chamber","Motor"],["BMW M","S58 twin-turbo","Motor"],["Audi Sport","Quattro torque vectoring","Transmissão"],["Nissan Nismo","VR38DETT","Motor"],["Toyota Gazoo Racing","GR-Four AWD","Transmissão"],["Ford Performance","EcoBoost V6 race spec","Motor"]];
+const vipLevel=()=>Math.max(1,Math.min(10,VIP_THRESHOLDS.filter(x=>worth()>=x).length));
+const itemValue=(item,c)=>round(price(c)*(1+Math.max(0,Math.min(20,Number(item.condition)||0))/100));
+const isCarPass=c=>c.tag==='pass'||c.tag==='frag'||c.category==='CarPass'||Number(c.carpassPrice)>0;
+const isUnlocked=c=>!c.unlockAt||worth()>=c.unlockAt;
+function tierForWorth(v=worth()){return v>=400e6?9:v>=200e6?8:v>=100e6?7:v>=50e6?6:v>=20e6?5:v>=8e6?4:v>=2e6?3:v>=500e3?2:1;}
+function tierLabel(t){return ['','Inicial','Regional','Premium','Executivo','Prestígio','Luxo','Superluxo','Colecionador','Elite'][t]||'Elite';}
+function valueBand(t){const bands=[[0,180000],[90000,650000],[350000,2200000],[1200000,9000000],[5000000,30000000],[18000000,90000000],[50000000,180000000],[100000000,320000000],[180000000,600000000],[350000000,1200000000]];return bands[Math.max(0,Math.min(9,t))];}
+function newTrends() { CARS.forEach(c => S.trends[c.id] = Math.random() < .25 ? 0 : rand(-.07, .09)); S.marketCycle=(S.marketCycle||0)+1; }
+function addCar(id, cost, extra={}) { const item = { uid:S.nextId++, id, cost, condition:0, paint:'Original', ...extra }; S.stock.push(item); return item; }
+const worth = () => S.cash + S.stock.reduce((t, x) => t + itemValue(x,byId(x.id)), 0);
+const available = c => !isCarPass(c) && c.tag!=='auction' && isUnlocked(c);
 
 function makeClient() {
-  let target;
-  if (S.stock.length && Math.random() < .75) target = byId(pick(S.stock).id);
-  else {
-    const cars = CARS.filter(c => available(c) && price(c) <= Math.max(60000, S.cash * 1.2));
-    target = pick(cars);
-  }
-  const p = price(target), risk = pick([0,0,0,10,25,50]), special = Math.random() < Math.min(.4,.2 + S.staff.filter(x=>x.role==='Vendedor').length*.05);
-  const mood = pick([[.99,'Pechincheiro'],[1.06,'Na média'],[1.13,'Acima do mercado']]);
-  return {
-    name:pick(NAMES), special, risk, target:target.id, mood:mood[0] + risk / 1000 + (special ? .04 : 0), label:mood[1],
-    cv:Math.floor(target.cv * .8 / 10) * 10, year:target.year - int(0,4),
-    min:Math.floor(p * .75 / 5000) * 5000, max:Math.ceil(p * 1.35 / 5000) * 5000,
-    body:Math.random() < .3 ? target.body : '', bonus:int(4,10), patience:int(2,3)
-  };
+  const tier=tierForWorth(),band=valueBand(tier),eligible=CARS.filter(c=>available(c)&&price(c)>=band[0]&&price(c)<=band[1]);
+  const fallback=CARS.filter(c=>available(c)&&price(c)<=Math.max(180000,band[1]));
+  const pool=eligible.length?eligible:fallback;let target;
+  if(S.stock.length&&Math.random()<.58){const tierStock=S.stock.filter(x=>{const c=byId(x.id);return c&&!x.auctionOnly&&price(c)>=band[0]*.65&&price(c)<=band[1]*1.35;});if(tierStock.length)target=byId(pick(tierStock).id);}
+  if(!target)target=pick(pool.length?pool:CARS.filter(c=>available(c)));
+  const p=price(target),risk=pick([0,0,0,0,5,8,12]),special=Math.random()<Math.min(.55,.12+S.staff.filter(x=>x.role==='Vendedor').length*.07+tier*.025);
+  const mood=pick([[1.01,'Justo'],[1.06,'Na média'],[1.1,'Acima do mercado'],[1.14,'Colecionador']]);
+  return {name:pick(NAMES),special,risk,target:target.id,tier,mood:mood[0]+(special?0.04:0),label:mood[1],cv:Math.floor(target.cv*.78/10)*10,year:target.year-int(0,3),min:Math.floor(p*.62/5000)*5000,max:Math.ceil(p*1.42/5000)*5000,body:Math.random()<.22?target.body:'',bonus:int(6,14),patience:int(3,4)};
 }
-const fits = (q, c) => c.cv >= q.cv && c.year >= q.year && price(c) >= q.min && price(c) <= q.max && (!q.body || q.body === c.body);
+const fits = (q, c) => !isCarPass(c)&&c.tag!=='auction'&&c.cv>=q.cv&&c.year>=q.year&&price(c)>=q.min&&price(c)<=q.max&&(!q.body||q.body===c.body);
 const reference = (q, c) => price(c) * q.mood * (c.id === q.target ? 1 + q.bonus / 100 : 1);
 function chance() {
-  const c = byId(S.stock.find(x => x.uid === N.uid).id), ratio = N.price / reference(S.client, c);
-  return Math.round(clamp(95 - (ratio - .92) * 260 + (N.ipva ? 15 : 0), 3, 97));
+  const item=S.stock.find(x=>x.uid===N.uid),c=byId(item.id),ratio=N.price/(itemValue(item,c)*S.client.mood*(c.id===S.client.target?1+S.client.bonus/100:1));
+  return Math.round(clamp(96-Math.max(0,ratio-1.02)*115+(N.ipva?8:0),58,98));
 }
 function nextClient() {
   S.client = makeClient();
@@ -227,17 +230,17 @@ function render() {
 
 /* ---------- Negociação ---------- */
 function openNegotiation(uid) {
-  const list = S.stock.filter(x => fits(S.client, byId(x.id)));
+  const list = S.stock.filter(x => !x.auctionOnly&&fits(S.client,byId(x.id)));
   if (!list.length) {
     const cars = CARS.filter(c => available(c) && fits(S.client,c) && price(c) <= S.cash).slice(0,6);
     return modal(`<div class="pad"><h2>Nenhum carro compatível no estoque</h2><p>${cars.length ? 'Compre um destes e continue a negociação:' : 'Você também não tem caixa para um compatível no Mercado. Dispense o cliente ou venda um carro.'}</p>${cars.map(c => btn('buyneg',`${photo(c)}<span>${name(c)}<br>${money(price(c))}</span>`,c.id,'pick')).join('')}</div>`);
   }
   const item = list.find(x => x.uid === uid) || list.find(x => x.id === S.client.target) || list[0];
-  N = { uid:item.uid, price:round(price(byId(item.id)) * 1.08), ipva:false, boost:false, speech:'', counter:0 };
+  N = { uid:item.uid, price:round(itemValue(item,byId(item.id))*1.04), ipva:false, boost:false, speech:'', counter:0 };
   drawNegotiation();
 }
 function drawNegotiation() {
-  const list = S.stock.filter(x => fits(S.client, byId(x.id))), item = S.stock.find(x => x.uid === N.uid), c = byId(item.id), p = price(c);
+  const list=S.stock.filter(x=>!x.auctionOnly&&fits(S.client,byId(x.id))),item=S.stock.find(x=>x.uid===N.uid),c=byId(item.id),p=itemValue(item,c);
   modal(`<div class="neg"><div class="pad"><h2>${S.client.name}</h2><span class="badge ${S.client.risk ? 'down' : 'ok'}">Calote: ${S.client.risk}%</span> <span class="badge ok">Paciência ${'●'.repeat(S.client.patience)}</span>
     <div class="stock">${list.map(x => { const k = byId(x.id); return btn('choose',`${photo(k)}<span>${name(k)} ${k.id === S.client.target ? `<span class="badge ok">+${S.client.bonus}%</span>` : ''}<br><small>Custo ${money(x.cost)} · mercado ${money(price(k))}</small></span>`,x.uid,`pick ${x.uid === N.uid ? 'on' : ''}`); }).join('')}</div>
     ${N.speech ? `<div class="speech">💬 “${N.speech}” ${N.counter ? btn('counter',`Aceitar ${money(N.counter)}`,'','lime') : ''}</div>` : ''}
@@ -363,12 +366,12 @@ const act = {
     save(); drawNegotiation();
   },
   counter() { finishNegotiation(N.counter); },
-  quick(v) { const x = S.stock.find(i => i.uid === +v); if (!x) return; const margin=S.staff.some(s=>s.role==='Especialista em estética')?.95:.92, p = round(price(byId(x.id)) * margin); if (sell(x.uid,p,0,false,false)) { S.chats = S.chats.filter(h => h.uid !== x.uid); render(); } },
+  quick(v) { const x=S.stock.find(i=>i.uid===+v);if(!x||x.auctionOnly)return;const margin=S.staff.some(s=>s.role==='Especialista em estética')?.98:.96,p=round(itemValue(x,byId(x.id))*margin);if(sell(x.uid,p,0,false,false)){S.chats=S.chats.filter(h=>h.uid!==x.uid);render();} },
   theme(id) { if (THEMES[id][2] && !S.club) return clubModal(); S.theme = id; render(); },
   newchat() {
     if (!S.stock.length) return toast('Compre um carro primeiro.');
     if (S.chats.length >= (S.club ? 25 : 3)) return toast('Sua lista de conversas está cheia.');
-    const x = pick(S.stock), c = byId(x.id), profile = int(0,2), max = round(price(c) * rand(1.03,1.18)), offer = round(price(c) * rand(.88,.98));
+    const eligible=S.stock.filter(x=>!x.auctionOnly),x=pick(eligible.length?eligible:S.stock),c=byId(x.id),profile=int(0,2),max=round(itemValue(x,c)*rand(1.08,1.28)),offer=round(itemValue(x,c)*rand(.96,1.06));
     const h = { id:S.nextId++, uid:x.uid, name:pick(NAMES), profile, max, offer, patience:4, asked:false, used:[], messages:[[0,`Oi! O ${name(c)} ainda está disponível? Pensei em ${money(offer)}.`]] };
     S.chats.push(h); chatId = h.id; render();
   },
