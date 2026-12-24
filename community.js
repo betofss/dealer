@@ -31,7 +31,7 @@
   const shell = () => {
     const nav=$('#nav');
     if(nav&&!$('#communityNav')) {
-      const b=document.createElement('button');b.id='communityNav';b.className='nav';b.textContent='🌐 Alianças & Multiplayer';b.onclick=()=>window.STRADALE_GLOBAL_SYSTEMS?window.STRADALE_GLOBAL_SYSTEMS.open():open();
+      const b=document.createElement('button');b.id='communityNav';b.className='nav';b.textContent='🏁 Sistemas da Garagem';b.onclick=()=>window.STRADALE_GLOBAL_SYSTEMS?window.STRADALE_GLOBAL_SYSTEMS.open():open();
       const group=document.createElement('div');group.className='group';group.textContent='SERVIDOR';
       nav.append(group,b);
     }
