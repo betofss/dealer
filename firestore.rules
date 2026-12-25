@@ -1,111 +1,138 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
-    }
-
-    function owns(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
-
-    function isAdmin() {
-      return signedIn() && (
-        request.auth.uid == "x30qwCumZybB9E2C2T2MocohrOA2" ||
-        request.auth.token.admin == true
-      );
-    }
-
-    // Catálogo e configurações públicas do jogo.
-    match /public/{docId} {
-      allow get: if docId == "game";
-      allow list: if false;
-      allow create, update, delete: if isAdmin();
-    }
-
-    // Perfil público: a leitura permite exibir concessionárias e ranking.
-    // Cada conta só pode criar/editar o próprio perfil, inclusive perfis antigos
-    // que precisem ser inicializados após a atualização.
-    match /playerProfiles/{uid} {
-      allow get, list: if true;
-      allow create, update: if owns(uid);
-      allow delete: if false;
-    }
-
-    // Progresso privado e isolado por UID.
-    match /players/{uid} {
-      allow get: if owns(uid) || isAdmin();
-      allow list: if false;
-      allow create, update: if owns(uid) || isAdmin();
-      allow delete: if false;
-    }
-
-    // Ranking: usuários autenticados podem consultar; cada um grava seu próprio registro.
-    match /leaderboard/{uid} {
-      allow get, list: if signedIn();
-      allow create, update: if owns(uid);
-      allow delete: if false;
-    }
-
-    // Dados financeiros e sistemas gerenciados pelo servidor.
-    match /bankLoans/{uid} {
-      allow get, list: if owns(uid);
-      allow write: if false;
-    }
-    match /bankInvestments/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /npcDealers/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /npcListings/{uid} {
-      allow get, list: if owns(uid);
-      allow write: if false;
-    }
-    match /npcFactions/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /npcFactionMembers/{uid} {
-      allow get, list: if owns(uid);
-      allow write: if false;
-    }
-    match /npcFactionMissionClaims/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /soloAuctions/{uid} {
-      allow get, list: if owns(uid);
-      allow write: if false;
-    }
-    match /soloAuctionBids/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /npcContracts/{id} {
-      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow write: if false;
-    }
-    match /serverConfig/{id} {
-      allow get, list: if signedIn();
-      allow write: if false;
-    }
-    match /seasons/{id} {
-      allow get, list: if true;
-      allow write: if false;
-    }
-
-    // Histórico de compras virtuais: somente o proprietário pode consultar; gravação exclusiva do servidor.
-    match /purchaseLedger/{uid}/entries/{entryId} {
-      allow get, list: if owns(uid);
-      allow create, update, delete: if false;
-    }
-
-    // Negar explicitamente tudo que não estiver listado acima.
-    match /{document=**} {
-      allow read, write: if false;
-    }
+ match /databases/{database}/documents {
+  // Spark: cada conta controla o próprio jogo. Papéis vivem em coleção
+  // separada, inacessível para escrita por usuários comuns.
+  function signed() { return request.auth != null; }
+  function rolePath(uid) { return /databases/$(database)/documents/roles/$(uid); }
+  function roleOf(uid) { return exists(rolePath(uid)) ? get(rolePath(uid)).data.get('role',null) : null; }
+  function active() { return signed() && (!exists(rolePath(request.auth.uid)) || get(rolePath(request.auth.uid)).data.get('banned',false) == false); }
+  function admin() { return active() && roleOf(request.auth.uid) == 'admin'; }
+  function staff() { return active() && roleOf(request.auth.uid) in ['admin','gm']; }
+  function moderator() { return active() && roleOf(request.auth.uid) in ['admin','gm','mod']; }
+  function own(uid) { return active() && request.auth.uid == uid; }
+  function manageable(uid) { return admin() || (staff() && roleOf(uid) != 'admin'); }
+  function permittedBan(uid) { return admin() || (staff() && roleOf(uid) != 'admin') || (moderator() && roleOf(uid) == null); }
+  function validState() {
+   return request.resource.data.keys().hasOnly(['state','updated'])
+     && request.resource.data.state is map && request.resource.data.updated is int
+     && request.resource.data.state.name is string
+     && request.resource.data.state.name.size() <= 50
+     && request.resource.data.state.cash is int && request.resource.data.state.cash >= 0
+     && request.resource.data.state.inventory is list;
   }
+  match /players/{uid} {
+   allow read: if own(uid) || moderator();
+   allow create, update: if (own(uid) || manageable(uid)) && validState();
+   allow delete: if false;
+  }
+  match /roles/{uid} {
+   allow read: if signed() && (request.auth.uid == uid || moderator());
+   // Inicialização do primeiro administrador é feita pelo Console Firebase.
+   allow create: if admin() && request.auth.uid != uid
+     && request.resource.data.get('role',null) in [null,'admin','gm','mod']
+     && request.resource.data.get('banned',false) is bool;
+   allow create: if permittedBan(uid) && request.auth.uid != uid
+     && request.resource.data.keys().hasOnly(['banned']) && request.resource.data.banned is bool;
+   allow update: if admin() && request.auth.uid != uid
+     && request.resource.data.keys().hasOnly(['role','banned'])
+     && request.resource.data.get('role',null) in [null,'admin','gm','mod']
+     && request.resource.data.get('banned',false) is bool;
+   allow update: if permittedBan(uid) && request.auth.uid != uid
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned'])
+     && request.resource.data.banned is bool;
+   allow delete: if false;
+  }
+  match /leaderboard/{uid} {
+   allow read: if active();
+   allow create, update: if (own(uid) || manageable(uid)) && request.resource.data.uid == uid;
+   allow delete: if false;
+  }
+  function clockKeys() { return ['lotteryPot','lastDraw','lastWinner','leagueDay','leagueCuts','broadcastSlot']; }
+  function validWorld() { return request.resource.data.get('lotteryPot',0) is int && request.resource.data.get('lotteryPot',0) >= 0; }
+  match /world/{id} {
+   allow read: if active();
+   // Somente catálogo/eventos dependem de staff. Campos do relógio são
+   // atualizados em transações por qualquer cliente conectado.
+   allow create: if id == 'current' && validWorld() && ((active() && request.resource.data.keys().hasOnly(clockKeys())) || staff());
+   allow update: if id == 'current' && validWorld() && ((active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(clockKeys())) || staff());
+   allow delete: if false;
+  }
+  function lotPath(id) { return /databases/$(database)/documents/listings/$(id); }
+  function offerPath(id) { return /databases/$(database)/documents/offers/$(id); }
+  function validVehicle(v,model) {
+   return v is map && v.modelId == model && v.id is string && v.cost is int && v.cost >= 0 && v.condition is int && v.condition >= 1 && v.condition <= 100;
+  }
+  match /listings/{id} {
+   allow read: if active();
+   allow create: if active() && request.resource.data.uid == request.auth.uid
+     && request.resource.data.kind in ['want','sell','auction']
+     && request.resource.data.status == 'open'
+     && request.resource.data.price is int && request.resource.data.price > 0
+     && request.resource.data.end is int && request.resource.data.end > request.time.toMillis()
+     && request.resource.data.get('leader',null) == null
+     && (request.resource.data.kind == 'want' || validVehicle(request.resource.data.vehicle,request.resource.data.modelId));
+   // Encerramento normal ou cancelamento pelo dono, sem eliminar lances.
+   allow update: if active() && resource.data.status == 'open'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+     && ((request.resource.data.status == 'closed' && resource.data.get('leader',null) == null && (resource.data.uid == request.auth.uid || request.time.toMillis() >= resource.data.end))
+       || (request.resource.data.status == 'sold' && resource.data.kind == 'auction' && resource.data.get('leader',null) != null && request.time.toMillis() >= resource.data.end));
+   // Rival humano dá lance: não pode alterar dono, modelo ou veículo.
+   allow update: if active() && resource.data.status == 'open' && resource.data.kind == 'auction'
+     && request.time.toMillis() < resource.data.end && resource.data.uid != request.auth.uid
+     && resource.data.get('leader',null) != request.auth.uid
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leader','leaderName','price','bidId','bidCount'])
+     && request.resource.data.leader == request.auth.uid && request.resource.data.price is int
+     && request.resource.data.price >= resource.data.price && request.resource.data.bidId is string
+     && request.resource.data.bidCount == resource.data.get('bidCount',0)+1;
+   // A oferta e o estado do anúncio precisam ser aceitos na mesma transação.
+   allow update: if active() && resource.data.status == 'open' && resource.data.kind != 'auction'
+     && request.time.toMillis() < resource.data.end && resource.data.uid == request.auth.uid
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','price','acceptedOffer'])
+     && request.resource.data.status == 'sold'
+     && getAfter(offerPath(request.resource.data.acceptedOffer)).data.to == request.auth.uid
+     && getAfter(offerPath(request.resource.data.acceptedOffer)).data.listingId == id
+     && getAfter(offerPath(request.resource.data.acceptedOffer)).data.status == 'accepted'
+     && getAfter(offerPath(request.resource.data.acceptedOffer)).data.price == request.resource.data.price;
+   allow delete: if false;
+  }
+  match /offers/{id} {
+   allow read: if active() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid || moderator());
+   allow create: if active() && request.resource.data.from == request.auth.uid && request.resource.data.to != request.auth.uid
+     && request.resource.data.status == 'open' && request.resource.data.price is int && request.resource.data.price > 0
+     && get(lotPath(request.resource.data.listingId)).data.uid == request.resource.data.to
+     && get(lotPath(request.resource.data.listingId)).data.modelId == request.resource.data.modelId
+     && get(lotPath(request.resource.data.listingId)).data.kind in ['want','sell']
+     && get(lotPath(request.resource.data.listingId)).data.status == 'open'
+     && request.time.toMillis() < get(lotPath(request.resource.data.listingId)).data.end
+     && (get(lotPath(request.resource.data.listingId)).data.kind != 'want' || validVehicle(request.resource.data.vehicle,request.resource.data.modelId));
+   allow update: if active() && resource.data.to == request.auth.uid && resource.data.status == 'open'
+     && request.resource.data.status == 'accepted' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+     && getAfter(lotPath(resource.data.listingId)).data.status == 'sold'
+     && getAfter(lotPath(resource.data.listingId)).data.acceptedOffer == id;
+   allow delete: if false;
+  }
+  match /broadcasts/{id} {
+   allow read: if active();
+   allow create: if active() && request.resource.data.text is string && request.resource.data.text.size() <= 160
+     && request.resource.data.name is string && request.resource.data.name.size() <= 100
+     && (request.resource.data.get('uid',null) == request.auth.uid || request.resource.data.get('virtual',false) == true);
+   allow update, delete: if false;
+  }
+  match /lotteryDraws/{id} {
+   allow read: if active() && (resource.data.uid == request.auth.uid || staff());
+   allow create: if active() && request.resource.data.uid is string && request.resource.data.claimed == false
+     && request.resource.data.prize is int && request.resource.data.prize > 0
+     && getAfter(/databases/$(database)/documents/world/current).data.lastDraw == request.resource.data.draw;
+   allow update: if own(resource.data.uid) && resource.data.claimed == false && request.resource.data.claimed == true
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed','claimedAt']);
+   allow delete: if false;
+  }
+  match /audit/{id} {
+   allow create: if moderator() && request.resource.data.actor == request.auth.uid;
+   allow read: if admin();
+   allow update, delete: if false;
+  }
+  match /{document=**} { allow read,write: if false; }
+ }
 }
